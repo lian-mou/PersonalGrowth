@@ -36,7 +36,12 @@ private:
     QWidget* LeftSideBarWidget; //左侧窗口
     QWidget* TopBarWidget;  //顶部窗口
 
+    //堆叠窗口
     QStackedWidget* stackPage;
+
+    //全局控件
+    QLabel* greet;
+
 
 
 

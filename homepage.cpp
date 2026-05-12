@@ -19,13 +19,14 @@ void HomePage::InitUI()
     layout->addWidget(RightSideBarWidget);
 }
 
+/*===========================主题内容=====================================*/
+
 void HomePage::CreateCenterContent()
 {
     CenterContent = new QWidget;
     QVBoxLayout* mainLayout = new QVBoxLayout(CenterContent);
     mainLayout->setContentsMargins(24,24,24,24);
     mainLayout->setSpacing(18);
-
 
 
     //人生阶段卡片
@@ -67,7 +68,13 @@ void HomePage::CreateCenterContent()
     QVBoxLayout* aLayout = new QVBoxLayout(abilityCard);
     aLayout->setContentsMargins(16,16,16,16);
 
-    aLayout->addWidget(new QLabel("当前能力画像"));
+    QHBoxLayout* aHLayout = new QHBoxLayout;
+
+    aHLayout->addWidget(new QLabel("当前能力画像"));
+    QPushButton* explainBtn = new QPushButton("说明");
+    aHLayout->addWidget(explainBtn,1);
+    aLayout->addLayout(aHLayout);
+
     QLabel* radar = new QLabel;
     radar->setFixedSize(120,120);
     radar->setObjectName("Radar_Palce");
@@ -86,6 +93,7 @@ void HomePage::CreateCenterContent()
 
     QListWidget* list = new QListWidget;
     list->addItems({"✅ 完成一次睡前练习","○ 学习《边界感入门》8分钟","○ 写下1条情绪复盘记录"});
+    list->setWordWrap(true);
     tLayout->addWidget(list);
     tLayout->addWidget(new QPushButton("查看全部任务 →"));
     threeLayout->addWidget(taskCard);
@@ -94,6 +102,8 @@ void HomePage::CreateCenterContent()
     QWidget* progressCard = new QWidget;
     QVBoxLayout* pLayout = new QVBoxLayout(progressCard);
     pLayout->setContentsMargins(16,16,16,16);
+    pLayout->setAlignment(Qt::AlignTop);
+    pLayout->setSpacing(16);
 
     pLayout->addWidget(new QLabel("学习进度"));
 
@@ -118,10 +128,12 @@ void HomePage::CreateCenterContent()
 
 }
 
+/*==========================主题内容右侧==================================*/
+
 void HomePage::CreateRightSideBar()
 {
     RightSideBarWidget = new QWidget;
-    RightSideBarWidget->setFixedWidth(280);
+    RightSideBarWidget->setFixedWidth(260);
     QVBoxLayout* rightLayout = new QVBoxLayout(RightSideBarWidget);
     rightLayout->setContentsMargins(16,24,16,24);
     rightLayout->setSpacing(16);
@@ -139,13 +151,20 @@ void HomePage::CreateRightSideBar()
     todayRow->addWidget(recordBtn);
     acLayout->addLayout(todayRow);
 
+    QHBoxLayout* circleHLayout = new QHBoxLayout;
     QLabel* circle = new QLabel("67%");
     circle->setAlignment(Qt::AlignCenter);
     circle->setFixedSize(80,80);
     circle->setObjectName("Circle_Progress");
-    acLayout->addWidget(circle,0,Qt::AlignCenter);
+    circleHLayout->addWidget(circle);
 
-    acLayout->addWidget(new QLabel("今日使命\n为自己而活，守住边界，小步前进"));
+    circleHLayout->addSpacing(28);
+
+    QLabel* missionLab = new QLabel("今日使命\n为自己而活，守住边界，小步前进");
+    missionLab->setWordWrap(true);
+    circleHLayout->addWidget(missionLab);
+    // circleHLayout->addWidget();
+    acLayout->addLayout(circleHLayout);
 
     QHBoxLayout* row = new QHBoxLayout;
     row->addWidget(new QLabel("今日进度"));
@@ -157,18 +176,23 @@ void HomePage::CreateRightSideBar()
     acLayout->addLayout(row);
 
     acLayout->addWidget(new QPushButton("打开今日行动卡"));
-    rightLayout->addWidget(actionCard);
+    rightLayout->addWidget(actionCard,0);
 
     //随笔
     QWidget* noteCard = CreateCardWidget();
     QVBoxLayout* nLayout = new QVBoxLayout(noteCard);
     nLayout->setContentsMargins(16,16,16,16);
+    nLayout->setAlignment(Qt::AlignTop);
+    nLayout->setSpacing(16);
+
     nLayout->addWidget(new QLabel("今日随笔"));
     QLabel* courageLab = new QLabel("你无法在“拒绝”这件事上有进步，继续练习会让你更轻松。");
     courageLab->setWordWrap(true);
+
     nLayout->addWidget(courageLab);
     nLayout->addWidget(new QPushButton("记录此刻的想法 →"));
-    rightLayout->addWidget(noteCard);
+
+    rightLayout->addWidget(noteCard,1);
 }
 
 QWidget *HomePage::CreateCardWidget()

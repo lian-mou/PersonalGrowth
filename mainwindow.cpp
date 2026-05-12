@@ -1,5 +1,6 @@
 #include "mainwindow.h"
 #include "homepage.h"
+#include "personintropage.h"
 
 MainWindow::MainWindow(QWidget *parent)
     : QMainWindow(parent)
@@ -20,6 +21,11 @@ void MainWindow::switchPage(const QString &name)
 {
     if(name == "成长主页"){
         stackPage->setCurrentIndex(0);
+        greet->setText("你好，用户名\n今天也在一点点长成更好的自己");
+    }
+    else if(name == "个人说明书"){
+        stackPage->setCurrentIndex(1);
+        greet->setText("个人说明书\n更好地理解自己，成为自己人生的主理人");
     }
 }
 
@@ -51,6 +57,7 @@ void MainWindow::InitAllUI()
     // 堆叠页面（中间+右侧全部在这里切换）
     stackPage = new QStackedWidget;
     stackPage->addWidget(new HomePage); // 主页
+    stackPage->addWidget(new PersonIntroPage);  //个人说明页
 
     rightLayout->addWidget(TopBarWidget);
     rightLayout->addWidget(stackPage, 1);
@@ -65,7 +72,7 @@ void MainWindow::CreateLeftSideBar()
 {
     LeftSideBarWidget = new QWidget;
     LeftSideBarWidget->setFixedWidth(180);
-    LeftSideBarWidget->setObjectName("LeftSide");
+    LeftSideBarWidget->setObjectName("LeftSideBar");
 
     //左侧内部垂直布局
     QVBoxLayout* leftVLayout = new QVBoxLayout(LeftSideBarWidget);
@@ -99,7 +106,7 @@ void MainWindow::CreateLeftSideBar()
     QWidget* recentCard = CreateCardWidget();
     recentCard->setObjectName("RencentCard");
     QVBoxLayout* recentLayout = new QVBoxLayout(recentCard);
-    recentLayout->setSpacing(8);
+    recentLayout->setSpacing(16);
 
     QLabel* recentTitle = new QLabel("最近记录");
     recentTitle->setObjectName("Card_Title");
@@ -139,7 +146,7 @@ void MainWindow::CreateTopBar()
     topLayout->setSpacing(16);
 
     //问候语
-    QLabel* greet = new QLabel("你好，用户名\n今天也在一点点长成更好的自己");
+    greet = new QLabel("你好，用户名\n今天也在一点点长成更好的自己");
     greet->setObjectName("TopGreet");
     topLayout->addWidget(greet);
     topLayout->addStretch(1);
@@ -169,12 +176,6 @@ void MainWindow::CreateTopBar()
     topLayout->addWidget(closeBtn);
 
 }
-
-
-
-/*========================右侧边栏=========================*/
-
-
 
 /*==================通用：通用容器创建===============*/
 
@@ -309,7 +310,7 @@ void MainWindow::SetGlobalStyle()
 
         /* 文字通用 */
         QLabel {
-            font-size:14px;
+            font-size:12px;
             color:#4A5568;
         }
 

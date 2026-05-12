@@ -11,6 +11,7 @@ qt_add_executable(PersonalGrowthSystem
     mainwindow.cpp
     mainwindow.h
     homepage.h homepage.cpp
+    personintropage.h personintropage.cpp
 )
 
 target_link_libraries(PersonalGrowthSystem
