@@ -1,45 +1,48 @@
 #ifndef HOMEPAGE_H
 #define HOMEPAGE_H
 
+#include <QVector>
 #include <QWidget>
 
-//控件
-#include <QListWidget>
-#include <QVBoxLayout>
-#include <QHBoxLayout>
-#include <QPushButton>
-#include <QLineEdit>
-#include <QLabel>
-#include <QProgressBar>
-
-//事件
-#include <QKeyEvent>
-#include <QMouseEvent>
-
-//算法
-#include <QStringList>
+class QLabel;
+class QCheckBox;
+class QPlainTextEdit;
+class QProgressBar;
+class QVBoxLayout;
+class Radar;
 
 class HomePage : public QWidget
 {
     Q_OBJECT
+
 public:
     explicit HomePage(QWidget *parent = nullptr);
 
-private:
-    QWidget* CenterContent;
-    QWidget* RightSideBarWidget;
-
-private:
-    /*===================搭建UI================*/
-
-    void InitUI();   //初始化UI
-
-    void CreateCenterContent(); //创建中间所有控件
-    void CreateRightSideBar();  //创建右侧所有控件
-    QWidget* CreateCardWidget();    //通用卡片创建
-
-
 signals:
+    void pageRequested(const QString &pageName);
+
+private:
+    void initUi();
+    void setHomeStyle();
+    QWidget *createStageSection();
+    QWidget *createAbilityCard();
+    QWidget *createLifeProgressCard();
+    QWidget *createEvidenceStrip();
+    QWidget *createActionCard();
+    QWidget *createQuickNoteCard();
+    QWidget *createTaskRow(const QString &title, const QString &meta, bool checked);
+    Radar *createRadar();
+    void updateActionProgress();
+    void saveQuickNote();
+
+private:
+    QVector<QCheckBox *> m_actionChecks;
+    QProgressBar *m_todayProgressBar = nullptr;
+    QLabel *m_todayProgressText = nullptr;
+    QLabel *m_completionBadge = nullptr;
+    QPlainTextEdit *m_quickNoteEdit = nullptr;
+    QLabel *m_noteStatus = nullptr;
+    QLabel *m_abilityInsight = nullptr;
 };
 
 #endif // HOMEPAGE_H

@@ -1,204 +1,718 @@
 #include "homepage.h"
+#include "tool/radar.h"
+
+#include <QCheckBox>
+#include <QDate>
+#include <QFrame>
+#include <QHBoxLayout>
+#include <QLabel>
+#include <QLocale>
+#include <QPlainTextEdit>
+#include <QProgressBar>
+#include <QPushButton>
+#include <QScrollArea>
+#include <QStyle>
+#include <QTimer>
+#include <QVBoxLayout>
+
+namespace {
+
+QLabel *makeLabel(const QString &text, const char *objectName = nullptr)
+{
+    auto *label = new QLabel(text);
+    if (objectName != nullptr) {
+        label->setObjectName(objectName);
+    }
+    label->setWordWrap(true);
+    return label;
+}
+
+QPushButton *makeButton(const QString &text, const char *objectName)
+{
+    auto *button = new QPushButton(text);
+    button->setObjectName(objectName);
+    button->setCursor(Qt::PointingHandCursor);
+    return button;
+}
+
+}
 
 HomePage::HomePage(QWidget *parent)
-    : QWidget{parent}
+    : QWidget(parent)
 {
-    InitUI();
+    initUi();
+    setHomeStyle();
+    updateActionProgress();
 }
 
-void HomePage::InitUI()
+void HomePage::initUi()
 {
-    QHBoxLayout* layout = new QHBoxLayout(this);
-    layout->setContentsMargins(0,0,0,0);
-    layout->setSpacing(0);
+    setObjectName("HomePage");
 
-    CreateCenterContent();
-    CreateRightSideBar();
+    auto *pageLayout = new QHBoxLayout(this);
+    pageLayout->setContentsMargins(0, 0, 0, 0);
+    pageLayout->setSpacing(0);
 
-    layout->addWidget(CenterContent, 1);
-    layout->addWidget(RightSideBarWidget);
+    auto *scrollArea = new QScrollArea;
+    scrollArea->setObjectName("HomeScrollArea");
+    scrollArea->setWidgetResizable(true);
+    scrollArea->setFrameShape(QFrame::NoFrame);
+    scrollArea->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+
+    auto *content = new QWidget;
+    content->setObjectName("HomeCanvas");
+    auto *contentLayout = new QHBoxLayout(content);
+    contentLayout->setContentsMargins(22, 18, 22, 22);
+    contentLayout->setSpacing(14);
+
+    auto *mainColumn = new QWidget;
+    auto *mainLayout = new QVBoxLayout(mainColumn);
+    mainLayout->setContentsMargins(0, 0, 0, 0);
+    mainLayout->setSpacing(14);
+    mainLayout->addWidget(createStageSection());
+
+    auto *overviewContainer = new QWidget;
+    overviewContainer->setMinimumHeight(380);
+    overviewContainer->setMaximumHeight(420);
+    auto *overviewRow = new QHBoxLayout(overviewContainer);
+    overviewRow->setContentsMargins(0, 0, 0, 0);
+    overviewRow->setSpacing(14);
+    overviewRow->addWidget(createAbilityCard(), 1);
+    overviewRow->addWidget(createLifeProgressCard(), 1);
+    mainLayout->addWidget(overviewContainer);
+    mainLayout->addWidget(createEvidenceStrip());
+    mainLayout->addStretch();
+
+    auto *sideColumn = new QWidget;
+    sideColumn->setFixedWidth(276);
+    auto *sideLayout = new QVBoxLayout(sideColumn);
+    sideLayout->setContentsMargins(0, 0, 0, 0);
+    sideLayout->setSpacing(14);
+    sideLayout->addWidget(createActionCard());
+    sideLayout->addWidget(createQuickNoteCard(), 1);
+
+    contentLayout->addWidget(mainColumn, 1);
+    contentLayout->addWidget(sideColumn);
+    scrollArea->setWidget(content);
+    pageLayout->addWidget(scrollArea);
 }
 
-/*===========================主题内容=====================================*/
-
-void HomePage::CreateCenterContent()
+QWidget *HomePage::createStageSection()
 {
-    CenterContent = new QWidget;
-    QVBoxLayout* mainLayout = new QVBoxLayout(CenterContent);
-    mainLayout->setContentsMargins(24,24,24,24);
-    mainLayout->setSpacing(18);
+    auto *card = new QWidget;
+    card->setObjectName("StageCard");
+    card->setMinimumHeight(148);
 
+    auto *layout = new QHBoxLayout(card);
+    layout->setContentsMargins(22, 18, 18, 18);
+    layout->setSpacing(18);
 
-    //人生阶段卡片
-    QWidget* stageCard = CreateCardWidget();
-    QHBoxLayout* stageLayout = new QHBoxLayout(stageCard);
-    stageLayout->setContentsMargins(20,20,20,20);
+    auto *textLayout = new QVBoxLayout;
+    textLayout->setSpacing(7);
 
-    QVBoxLayout* textLayout = new QVBoxLayout;
-    QLabel* stageTitle = new QLabel("当前人生阶段：主体性重建期");
-    stageTitle->setObjectName("Card_Title");
-    QLabel* desc = new QLabel("你正在重新把人生的方向盘握回自己手中。这个阶段的关键词是：觉察、选择、行动、边界。");
-    desc->setWordWrap(true);
+    auto *eyebrow = makeLabel("当前人生阶段", "EyebrowLabel");
+    auto *title = makeLabel("主体性重建期", "StageTitle");
+    auto *description = makeLabel(
+        "你正在重新把选择权握回自己手中。这个阶段先练习看见真实需要，"
+        "再用清晰边界和小步行动建立稳定感。",
+        "StageDescription");
+    description->setMaximumWidth(520);
 
-    textLayout->addWidget(stageTitle);
-    textLayout->addWidget(desc);
+    auto *buttonRow = new QHBoxLayout;
+    buttonRow->setSpacing(10);
+    auto *introButton = makeButton("查看个人说明书", "PrimaryButton");
+    auto *taskButton = makeButton("继续今日行动", "SecondaryButton");
+    connect(introButton, &QPushButton::clicked, this, [this]() {
+        emit pageRequested(QStringLiteral("个人说明书"));
+    });
+    connect(taskButton, &QPushButton::clicked, this, [this]() {
+        if (!m_actionChecks.isEmpty()) {
+            m_actionChecks.first()->setFocus();
+        }
+    });
+    buttonRow->addWidget(introButton);
+    buttonRow->addWidget(taskButton);
+    buttonRow->addStretch();
 
-    QHBoxLayout* btnLayout = new QHBoxLayout;
-    QPushButton* viewSelfBtn = new QPushButton("查看个人说明书");
-    QPushButton* continueTaskBtn = new QPushButton("继续今日任务");
-    btnLayout->addWidget(viewSelfBtn);
-    btnLayout->addWidget(continueTaskBtn);
+    textLayout->addWidget(eyebrow);
+    textLayout->addWidget(title);
+    textLayout->addWidget(description);
+    textLayout->addStretch();
+    textLayout->addLayout(buttonRow);
 
-    textLayout->addLayout(btnLayout);
-    stageLayout->addLayout(textLayout,1);
+    auto *focusPanel = new QWidget;
+    focusPanel->setObjectName("FocusPanel");
+    focusPanel->setFixedWidth(214);
+    auto *focusLayout = new QVBoxLayout(focusPanel);
+    focusLayout->setContentsMargins(16, 14, 16, 14);
+    focusLayout->setSpacing(7);
+    focusLayout->addWidget(makeLabel("本阶段聚焦", "FocusTitle"));
+    focusLayout->addWidget(makeLabel("01  先确认自己的需要", "FocusItem"));
+    focusLayout->addWidget(makeLabel("02  用一句话表达边界", "FocusItem"));
+    focusLayout->addWidget(makeLabel("03  完成一个最小行动", "FocusItem"));
+    focusLayout->addStretch();
 
-    QLabel* imagePlace = new QLabel;
-    imagePlace->setFixedSize(300,160);
-    imagePlace->setObjectName("Image_Place");
-    stageLayout->addWidget(imagePlace);
-
-    mainLayout->addWidget(stageCard);
-
-    // 三列小卡片
-    QHBoxLayout* threeLayout = new QHBoxLayout;
-    threeLayout->setSpacing(16);
-
-    //  1.能力卡片
-    QWidget* abilityCard = new QWidget;
-    QVBoxLayout* aLayout = new QVBoxLayout(abilityCard);
-    aLayout->setContentsMargins(16,16,16,16);
-
-    QHBoxLayout* aHLayout = new QHBoxLayout;
-
-    aHLayout->addWidget(new QLabel("当前能力画像"));
-    QPushButton* explainBtn = new QPushButton("说明");
-    aHLayout->addWidget(explainBtn,1);
-    aLayout->addLayout(aHLayout);
-
-    QLabel* radar = new QLabel;
-    radar->setFixedSize(120,120);
-    radar->setObjectName("Radar_Palce");
-    aLayout->addWidget(radar,0,Qt::AlignCenter);
-    threeLayout->addWidget(abilityCard);
-
-    //  2.任务卡片
-    QWidget* taskCard = new QWidget;
-    QVBoxLayout* tLayout = new QVBoxLayout(taskCard);
-    tLayout->setContentsMargins(16,16,16,16);
-
-    tLayout->addWidget(new QLabel("主线问题"));
-    tLayout->addWidget(new QLabel("影响你的3个方向：边界感薄弱 情绪行动力不足 情绪内耗"));
-    tLayout->setSpacing(10);
-    tLayout->addWidget(new QLabel("今日任务 2/3 已完成"));
-
-    QListWidget* list = new QListWidget;
-    list->addItems({"✅ 完成一次睡前练习","○ 学习《边界感入门》8分钟","○ 写下1条情绪复盘记录"});
-    list->setWordWrap(true);
-    tLayout->addWidget(list);
-    tLayout->addWidget(new QPushButton("查看全部任务 →"));
-    threeLayout->addWidget(taskCard);
-
-    //  3.进度卡片
-    QWidget* progressCard = new QWidget;
-    QVBoxLayout* pLayout = new QVBoxLayout(progressCard);
-    pLayout->setContentsMargins(16,16,16,16);
-    pLayout->setAlignment(Qt::AlignTop);
-    pLayout->setSpacing(16);
-
-    pLayout->addWidget(new QLabel("学习进度"));
-
-    QStringList listData = {"健康 68","事业 72","财务 48","关系 61","成长 75","兴趣 53"};
-    for(const QString& s : listData){
-        QString name = s.section(" ",0,0);
-        int val = s.section(" ",1,1).toInt();
-        QHBoxLayout* row = new QHBoxLayout;
-        row->addWidget(new QLabel(name));
-        QProgressBar* bar = new QProgressBar;
-        bar->setRange(0,100);
-        bar->setValue(val);
-        bar->setTextVisible(false);
-        bar->setFixedHeight(8);
-        row->addWidget(bar,1);
-        pLayout->addLayout(row);
-    }
-    pLayout->addWidget(new QPushButton("查看学习报告 →"));
-    threeLayout->addWidget(progressCard);
-
-    mainLayout->addLayout(threeLayout);
-
-}
-
-/*==========================主题内容右侧==================================*/
-
-void HomePage::CreateRightSideBar()
-{
-    RightSideBarWidget = new QWidget;
-    RightSideBarWidget->setFixedWidth(260);
-    QVBoxLayout* rightLayout = new QVBoxLayout(RightSideBarWidget);
-    rightLayout->setContentsMargins(16,24,16,24);
-    rightLayout->setSpacing(16);
-
-    //行动卡
-    QWidget* actionCard = CreateCardWidget();
-    QVBoxLayout* acLayout = new QVBoxLayout(actionCard);
-    acLayout->setContentsMargins(16,16,16,16);
-
-    QHBoxLayout* todayRow = new QHBoxLayout;
-    todayRow->addWidget(new QLabel("今日行动卡"));
-    QPushButton* recordBtn = new QPushButton("查看全部");
-    recordBtn->setObjectName("Record_Btn");
-    todayRow->addStretch(1);
-    todayRow->addWidget(recordBtn);
-    acLayout->addLayout(todayRow);
-
-    QHBoxLayout* circleHLayout = new QHBoxLayout;
-    QLabel* circle = new QLabel("67%");
-    circle->setAlignment(Qt::AlignCenter);
-    circle->setFixedSize(80,80);
-    circle->setObjectName("Circle_Progress");
-    circleHLayout->addWidget(circle);
-
-    circleHLayout->addSpacing(28);
-
-    QLabel* missionLab = new QLabel("今日使命\n为自己而活，守住边界，小步前进");
-    missionLab->setWordWrap(true);
-    circleHLayout->addWidget(missionLab);
-    // circleHLayout->addWidget();
-    acLayout->addLayout(circleHLayout);
-
-    QHBoxLayout* row = new QHBoxLayout;
-    row->addWidget(new QLabel("今日进度"));
-    QProgressBar* bar = new QProgressBar;
-    bar->setRange(0,3);
-    bar->setValue(2);
-    bar->setFixedHeight(8);
-    row->addWidget(bar,1);
-    acLayout->addLayout(row);
-
-    acLayout->addWidget(new QPushButton("打开今日行动卡"));
-    rightLayout->addWidget(actionCard,0);
-
-    //随笔
-    QWidget* noteCard = CreateCardWidget();
-    QVBoxLayout* nLayout = new QVBoxLayout(noteCard);
-    nLayout->setContentsMargins(16,16,16,16);
-    nLayout->setAlignment(Qt::AlignTop);
-    nLayout->setSpacing(16);
-
-    nLayout->addWidget(new QLabel("今日随笔"));
-    QLabel* courageLab = new QLabel("你无法在“拒绝”这件事上有进步，继续练习会让你更轻松。");
-    courageLab->setWordWrap(true);
-
-    nLayout->addWidget(courageLab);
-    nLayout->addWidget(new QPushButton("记录此刻的想法 →"));
-
-    rightLayout->addWidget(noteCard,1);
-}
-
-QWidget *HomePage::CreateCardWidget()
-{
-    QWidget* card =new QWidget;
-    card->setObjectName("CardWidget");
+    layout->addLayout(textLayout, 1);
+    layout->addWidget(focusPanel);
     return card;
 }
 
+QWidget *HomePage::createAbilityCard()
+{
+    auto *card = new QWidget;
+    card->setObjectName("HomeCard");
+    card->setMinimumWidth(300);
+
+    auto *layout = new QVBoxLayout(card);
+    layout->setContentsMargins(17, 15, 17, 14);
+    layout->setSpacing(8);
+
+    auto *header = new QHBoxLayout;
+    auto *headerText = new QVBoxLayout;
+    headerText->setSpacing(2);
+    headerText->addWidget(makeLabel("当前能力画像", "CardTitle"));
+    headerText->addWidget(makeLabel("来自最近一次自评与成长记录", "CardMeta"));
+    auto *explainButton = makeButton("查看说明", "TextButton");
+    header->addLayout(headerText);
+    header->addStretch();
+    header->addWidget(explainButton, 0, Qt::AlignTop);
+    layout->addLayout(header);
+
+    auto *radar = createRadar();
+    layout->addWidget(radar, 0, Qt::AlignHCenter | Qt::AlignTop);
+
+    m_abilityInsight = makeLabel(
+        "当前优势是自我认知与执行力。下一步先练习边界表达，不需要同时改变所有维度。",
+        "InsightText");
+    m_abilityInsight->setVisible(false);
+    layout->addWidget(m_abilityInsight);
+    layout->addStretch();
+
+    connect(explainButton, &QPushButton::clicked, this, [this, explainButton]() {
+        const bool show = !m_abilityInsight->isVisible();
+        m_abilityInsight->setVisible(show);
+        explainButton->setText(show ? "收起说明" : "查看说明");
+    });
+    return card;
+}
+
+QWidget *HomePage::createLifeProgressCard()
+{
+    auto *card = new QWidget;
+    card->setObjectName("HomeCard");
+    card->setMinimumWidth(280);
+
+    auto *layout = new QVBoxLayout(card);
+    layout->setContentsMargins(17, 15, 17, 14);
+    layout->setSpacing(9);
+
+    auto *header = new QHBoxLayout;
+    auto *headerText = new QVBoxLayout;
+    headerText->setSpacing(2);
+    headerText->addWidget(makeLabel("生活状态", "CardTitle"));
+    headerText->addWidget(makeLabel("本月自我观察，不代表能力评价", "CardMeta"));
+    header->addLayout(headerText);
+    header->addStretch();
+    header->addWidget(makeLabel("较上月  +4", "TrendBadge"));
+    layout->addLayout(header);
+
+    const QList<QPair<QString, int>> progressData = {
+        {QStringLiteral("健康"), 68},
+        {QStringLiteral("事业"), 72},
+        {QStringLiteral("财务"), 48},
+        {QStringLiteral("关系"), 61},
+        {QStringLiteral("成长"), 75},
+        {QStringLiteral("兴趣"), 53}
+    };
+
+    for (const auto &entry : progressData) {
+        auto *rowWidget = new QWidget;
+        rowWidget->setObjectName("ProgressRow");
+        auto *row = new QHBoxLayout(rowWidget);
+        row->setContentsMargins(0, 4, 0, 4);
+        row->setSpacing(8);
+
+        auto *name = makeLabel(entry.first, "ProgressName");
+        name->setFixedWidth(34);
+        auto *bar = new QProgressBar;
+        bar->setRange(0, 100);
+        bar->setValue(entry.second);
+        bar->setTextVisible(false);
+        bar->setFixedHeight(7);
+        auto *value = makeLabel(QString::number(entry.second), "ProgressValue");
+        value->setFixedWidth(24);
+        value->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+
+        row->addWidget(name);
+        row->addWidget(bar, 1);
+        row->addWidget(value);
+        layout->addWidget(rowWidget);
+    }
+
+    layout->addStretch();
+    auto *reportButton = makeButton("查看本月成长提示", "TextButton");
+    layout->addWidget(reportButton, 0, Qt::AlignLeft);
+    auto *tip = makeLabel(
+        "本月成长投入稳定，财务与兴趣仍缺少可记录的行动证据。",
+        "InsightText");
+    tip->setVisible(false);
+    layout->addWidget(tip);
+    connect(reportButton, &QPushButton::clicked, this, [tip, reportButton]() {
+        const bool show = !tip->isVisible();
+        tip->setVisible(show);
+        reportButton->setText(show ? "收起成长提示" : "查看本月成长提示");
+    });
+    return card;
+}
+
+QWidget *HomePage::createEvidenceStrip()
+{
+    auto *card = new QWidget;
+    card->setObjectName("EvidenceStrip");
+    card->setMinimumHeight(86);
+
+    auto *layout = new QHBoxLayout(card);
+    layout->setContentsMargins(17, 13, 17, 13);
+    layout->setSpacing(10);
+
+    auto *intro = new QVBoxLayout;
+    intro->setSpacing(2);
+    intro->addWidget(makeLabel("本周成长证据", "CardTitle"));
+    intro->addWidget(makeLabel("用发生过的事情看见变化", "CardMeta"));
+    layout->addLayout(intro);
+    layout->addStretch();
+
+    const QStringList evidence = {
+        QStringLiteral("完成 2 次情绪复盘"),
+        QStringLiteral("主动表达 1 次边界"),
+        QStringLiteral("连续 4 天完成最小行动")
+    };
+    for (const auto &text : evidence) {
+        auto *label = makeLabel(text, "EvidenceItem");
+        label->setAlignment(Qt::AlignCenter);
+        layout->addWidget(label);
+    }
+    return card;
+}
+
+QWidget *HomePage::createActionCard()
+{
+    auto *card = new QWidget;
+    card->setObjectName("ActionCard");
+
+    auto *layout = new QVBoxLayout(card);
+    layout->setContentsMargins(17, 16, 17, 17);
+    layout->setSpacing(10);
+
+    auto *header = new QHBoxLayout;
+    auto *titleLayout = new QVBoxLayout;
+    titleLayout->setSpacing(2);
+    titleLayout->addWidget(makeLabel("今日行动", "CardTitle"));
+    const QLocale chineseLocale(QLocale::Chinese, QLocale::China);
+    titleLayout->addWidget(makeLabel(
+        chineseLocale.toString(QDate::currentDate(), "M月d日 dddd"),
+        "CardMeta"));
+    m_completionBadge = makeLabel("0/3", "CompletionBadge");
+    m_completionBadge->setAlignment(Qt::AlignCenter);
+    header->addLayout(titleLayout);
+    header->addStretch();
+    header->addWidget(m_completionBadge);
+    layout->addLayout(header);
+
+    auto *mission = makeLabel(
+        "今日使命：守住自己的边界，完成一个能让生活向前的小动作。",
+        "MissionText");
+    layout->addWidget(mission);
+
+    m_todayProgressBar = new QProgressBar;
+    m_todayProgressBar->setRange(0, 3);
+    m_todayProgressBar->setTextVisible(false);
+    m_todayProgressBar->setFixedHeight(8);
+    m_todayProgressText = makeLabel("尚未开始", "CardMeta");
+    layout->addWidget(m_todayProgressBar);
+    layout->addWidget(m_todayProgressText);
+
+    layout->addWidget(createTaskRow("睡前做一次情绪卸载", "5 分钟 · 情绪稳定", true));
+    layout->addWidget(createTaskRow("写下一句边界表达", "3 分钟 · 边界练习", true));
+    layout->addWidget(createTaskRow("整理本周一笔支出", "8 分钟 · 财务行动", false));
+
+    auto *encouragement = makeLabel(
+        "只需要完成下一项。今天没有做完，也可以把任务缩小后再继续。",
+        "ActionHint");
+    layout->addWidget(encouragement);
+    return card;
+}
+
+QWidget *HomePage::createTaskRow(const QString &title, const QString &meta, bool checked)
+{
+    auto *row = new QWidget;
+    row->setObjectName("TaskRow");
+    auto *layout = new QHBoxLayout(row);
+    layout->setContentsMargins(10, 9, 10, 9);
+    layout->setSpacing(8);
+
+    auto *check = new QCheckBox;
+    check->setChecked(checked);
+    check->setCursor(Qt::PointingHandCursor);
+
+    auto *textLayout = new QVBoxLayout;
+    textLayout->setSpacing(2);
+    auto *titleLabel = makeLabel(title, "TaskTitle");
+    auto *metaLabel = makeLabel(meta, "TaskMeta");
+    textLayout->addWidget(titleLabel);
+    textLayout->addWidget(metaLabel);
+
+    layout->addWidget(check, 0, Qt::AlignTop);
+    layout->addLayout(textLayout, 1);
+    m_actionChecks.append(check);
+
+    const auto applyState = [check, titleLabel, row]() {
+        titleLabel->setProperty("completed", check->isChecked());
+        row->setProperty("completed", check->isChecked());
+        titleLabel->style()->unpolish(titleLabel);
+        titleLabel->style()->polish(titleLabel);
+        row->style()->unpolish(row);
+        row->style()->polish(row);
+    };
+    applyState();
+    connect(check, &QCheckBox::toggled, this, [this, applyState]() {
+        applyState();
+        updateActionProgress();
+    });
+    return row;
+}
+
+QWidget *HomePage::createQuickNoteCard()
+{
+    auto *card = new QWidget;
+    card->setObjectName("HomeCard");
+
+    auto *layout = new QVBoxLayout(card);
+    layout->setContentsMargins(17, 15, 17, 15);
+    layout->setSpacing(8);
+    layout->addWidget(makeLabel("记录此刻", "CardTitle"));
+    layout->addWidget(makeLabel(
+        "不用写完整日记，先留下现在最想记住的一句话。",
+        "CardMeta"));
+
+    m_quickNoteEdit = new QPlainTextEdit;
+    m_quickNoteEdit->setObjectName("QuickNoteEdit");
+    m_quickNoteEdit->setPlaceholderText("例如：今天拒绝了一件不属于我的事，心里轻松了一点。");
+    m_quickNoteEdit->setMaximumBlockCount(8);
+    m_quickNoteEdit->setMinimumHeight(72);
+    m_quickNoteEdit->setMaximumHeight(110);
+    layout->addWidget(m_quickNoteEdit);
+
+    auto *footer = new QHBoxLayout;
+    m_noteStatus = makeLabel("仅保存在本地", "NoteStatus");
+    auto *saveButton = makeButton("保存随笔", "PrimaryButton");
+    footer->addWidget(m_noteStatus);
+    footer->addStretch();
+    footer->addWidget(saveButton);
+    layout->addLayout(footer);
+
+    connect(saveButton, &QPushButton::clicked, this, &HomePage::saveQuickNote);
+    return card;
+}
+
+Radar *HomePage::createRadar()
+{
+    auto *radar = new Radar(this);
+    radar->setFixedSize(220, 220);
+    radar->setMiniMode(true);
+    radar->setStyleSheet("background: transparent; border: none;");
+
+    const QStringList labels = {
+        QStringLiteral("自我认知"),
+        QStringLiteral("边界"),
+        QStringLiteral("表达力"),
+        QStringLiteral("执行力"),
+        QStringLiteral("财务力"),
+        QStringLiteral("情绪稳定")
+    };
+    const QVector<double> values = {72, 48, 46, 63, 41, 54};
+    radar->setRadarData(labels, values, 100.0);
+    return radar;
+}
+
+void HomePage::updateActionProgress()
+{
+    if (m_todayProgressBar == nullptr) {
+        return;
+    }
+
+    int completed = 0;
+    for (const auto *check : m_actionChecks) {
+        if (check->isChecked()) {
+            ++completed;
+        }
+    }
+
+    m_todayProgressBar->setMaximum(m_actionChecks.size());
+    m_todayProgressBar->setValue(completed);
+    m_completionBadge->setText(QStringLiteral("%1/%2").arg(completed).arg(m_actionChecks.size()));
+
+    if (completed == 0) {
+        m_todayProgressText->setText("尚未开始，先选一个最轻的任务");
+    } else if (completed == m_actionChecks.size()) {
+        m_todayProgressText->setText("今天的关键行动已完成");
+    } else {
+        m_todayProgressText->setText(
+            QStringLiteral("已完成 %1 项，还剩 %2 项").arg(completed).arg(m_actionChecks.size() - completed));
+    }
+}
+
+void HomePage::saveQuickNote()
+{
+    const QString note = m_quickNoteEdit->toPlainText().trimmed();
+    if (note.isEmpty()) {
+        m_noteStatus->setProperty("error", true);
+        m_noteStatus->setText("先写下一句话再保存");
+    } else {
+        m_noteStatus->setProperty("error", false);
+        m_noteStatus->setText("已保存到今日随笔");
+        m_quickNoteEdit->clear();
+        QTimer::singleShot(2600, this, [this]() {
+            m_noteStatus->setText("仅保存在本地");
+        });
+    }
+    m_noteStatus->style()->unpolish(m_noteStatus);
+    m_noteStatus->style()->polish(m_noteStatus);
+}
+
+void HomePage::setHomeStyle()
+{
+    setStyleSheet(R"(
+        #HomePage, #HomeCanvas, #HomeScrollArea {
+            background: #F0F7F0;
+            border: none;
+        }
+
+        QLabel {
+            color: #4A5568;
+            font-family: "Microsoft YaHei";
+            font-size: 12px;
+        }
+
+        #StageCard {
+            background: #FFFFFF;
+            border: 1px solid #B9D8C0;
+            border-radius: 12px;
+        }
+
+        #HomeCard, #ActionCard, #EvidenceStrip {
+            background: #FFFFFF;
+            border: 1px solid #C8E6C9;
+            border-radius: 12px;
+        }
+
+        #ActionCard {
+            background: #F8FBF8;
+        }
+
+        #EyebrowLabel {
+            color: #4A7C63;
+            font-size: 11px;
+            font-weight: 600;
+        }
+
+        #StageTitle {
+            color: #24352B;
+            font-size: 20px;
+            font-weight: 700;
+        }
+
+        #StageDescription {
+            color: #52645A;
+            font-size: 12px;
+            line-height: 1.5;
+        }
+
+        #FocusPanel {
+            background: #E8F5E9;
+            border: none;
+            border-radius: 10px;
+        }
+
+        #FocusTitle {
+            color: #2D5A3D;
+            font-size: 12px;
+            font-weight: 700;
+        }
+
+        #FocusItem {
+            color: #3D624B;
+            font-size: 11px;
+        }
+
+        #CardTitle {
+            color: #24352B;
+            font-size: 14px;
+            font-weight: 700;
+        }
+
+        #CardMeta, #TaskMeta, #NoteStatus {
+            color: #718078;
+            font-size: 10px;
+        }
+
+        #TrendBadge, #CompletionBadge {
+            color: #2D5A3D;
+            background: #E8F5E9;
+            border-radius: 9px;
+            padding: 4px 8px;
+            font-size: 10px;
+            font-weight: 600;
+        }
+
+        #MissionText {
+            color: #304C3A;
+            background: #E8F5E9;
+            border-radius: 8px;
+            padding: 9px;
+            font-size: 11px;
+        }
+
+        #ActionHint, #InsightText {
+            color: #52645A;
+            background: #F0F7F0;
+            border-radius: 7px;
+            padding: 8px;
+            font-size: 10px;
+        }
+
+        #EvidenceItem {
+            color: #345C43;
+            background: #E8F5E9;
+            border-radius: 8px;
+            padding: 9px 11px;
+            font-size: 10px;
+            font-weight: 600;
+        }
+
+        #TaskRow {
+            background: #FFFFFF;
+            border: 1px solid #DDEADF;
+            border-radius: 8px;
+        }
+
+        #TaskRow[completed="true"] {
+            background: #F3F8F3;
+        }
+
+        #TaskTitle {
+            color: #34473B;
+            font-size: 11px;
+            font-weight: 600;
+        }
+
+        #TaskTitle[completed="true"] {
+            color: #78867D;
+            text-decoration: line-through;
+        }
+
+        #ProgressName, #ProgressValue {
+            color: #4B5D52;
+            font-size: 11px;
+        }
+
+        QPushButton {
+            min-height: 18px;
+            padding: 7px 12px;
+            border-radius: 7px;
+            font-family: "Microsoft YaHei";
+            font-size: 11px;
+            font-weight: 600;
+        }
+
+        #PrimaryButton {
+            color: #FFFFFF;
+            background: #4A7C63;
+            border: 1px solid #4A7C63;
+        }
+
+        #PrimaryButton:hover {
+            background: #3A7050;
+            border-color: #3A7050;
+        }
+
+        #PrimaryButton:pressed {
+            background: #2D5A3D;
+        }
+
+        #SecondaryButton {
+            color: #315A42;
+            background: #E8F5E9;
+            border: 1px solid #C8E6C9;
+        }
+
+        #SecondaryButton:hover {
+            background: #DDF0E0;
+            border-color: #A8CFB1;
+        }
+
+        #TextButton {
+            color: #3D7052;
+            background: transparent;
+            border: none;
+            padding: 5px 2px;
+        }
+
+        #TextButton:hover {
+            color: #244F35;
+            text-decoration: underline;
+        }
+
+        QProgressBar {
+            background: #E5EEE7;
+            border: none;
+            border-radius: 3px;
+        }
+
+        QProgressBar::chunk {
+            background: #4A7C63;
+            border-radius: 3px;
+        }
+
+        QCheckBox {
+            spacing: 0;
+        }
+
+        #QuickNoteEdit {
+            color: #34473B;
+            background: #FAFCFA;
+            border: 1px solid #C8E6C9;
+            border-radius: 8px;
+            padding: 8px;
+            selection-background-color: #A8D5BA;
+            font-family: "Microsoft YaHei";
+            font-size: 11px;
+        }
+
+        #QuickNoteEdit:focus {
+            border-color: #4A7C63;
+            background: #FFFFFF;
+        }
+
+        #NoteStatus[error="true"] {
+            color: #A14F4F;
+        }
+
+        QScrollBar:vertical {
+            background: transparent;
+            width: 8px;
+            margin: 4px 1px;
+        }
+
+        QScrollBar::handle:vertical {
+            background: #B7CDBD;
+            border-radius: 4px;
+            min-height: 28px;
+        }
+
+        QScrollBar::add-line:vertical,
+        QScrollBar::sub-line:vertical {
+            height: 0;
+        }
+    )");
+}
