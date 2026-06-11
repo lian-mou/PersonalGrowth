@@ -61,7 +61,8 @@ void MainWindow::initUi()
 
     m_homePage = new HomePage;
     m_stackPage->addWidget(m_homePage);
-    m_stackPage->addWidget(new PersonIntroPage);
+    auto *personIntroPage = new PersonIntroPage;
+    m_stackPage->addWidget(personIntroPage);
     m_stackPage->addWidget(createPlaceholderPage(
         "成长知识库",
         "这里将沉淀与你当前阶段相关的知识、练习和学习路径。"));
@@ -83,6 +84,7 @@ void MainWindow::initUi()
     }
 
     connect(m_homePage, &HomePage::pageRequested, this, &MainWindow::switchPage);
+    connect(personIntroPage, &PersonIntroPage::pageRequested, this, &MainWindow::switchPage);
 
     rightLayout->addWidget(m_topBar);
     rightLayout->addWidget(m_stackPage, 1);

@@ -424,7 +424,7 @@ Radar *HomePage::createRadar()
 
     const QStringList labels = {
         QStringLiteral("自我认知"),
-        QStringLiteral("边界"),
+        QStringLiteral("边界感"),
         QStringLiteral("表达力"),
         QStringLiteral("执行力"),
         QStringLiteral("财务力"),

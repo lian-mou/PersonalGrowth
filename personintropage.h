@@ -1,55 +1,109 @@
 #ifndef PERSONINTROPAGE_H
 #define PERSONINTROPAGE_H
 
-//控件
+#include <QHash>
+#include <QList>
 #include <QWidget>
-#include <QVBoxLayout>
-#include <QHBoxLayout>
-#include <QLabel>
-#include <QPushButton>
-#include <QFrame>
 
-//算法
-#include <QStringList>
+class QButtonGroup;
+class QComboBox;
+class QDateEdit;
+class QLabel;
+class QLineEdit;
+class QPlainTextEdit;
+class QProgressBar;
+class QPushButton;
+class QStackedWidget;
+class QVBoxLayout;
 
 class PersonIntroPage : public QWidget
 {
     Q_OBJECT
+
 public:
     explicit PersonIntroPage(QWidget *parent = nullptr);
 
-    /*=======================布局=============================*/
-
-private:
-    QVBoxLayout* leftLayout;   // 左边总布局
-    QVBoxLayout* rightLayout;  // 右边总布局
-    QWidget* leftContainer;
-    QWidget* rightContainer;
-
-private:
-    void InitUI();  //初始化UI
-
-    /*===========================左右两部分============================*/
-
-    void createLeftArea();  //创建左半区域
-    void createRightArea(); //创建右半区域
-
-    /*=========================主内容区域==============================*/
-
-    void createTabSection();    //顶部标签栏
-    void createStatusCard();    //状态卡片
-    void createStatsSection();  //统计卡片
-    void createInfoCards(); //创建三列卡片
-
-    // 工具函数
-    void createSingleStat(QHBoxLayout* parentLayout,const QString& icon, int val, const QString& text);
-    void createInfoCard(QHBoxLayout* parentLayout,const QString& title, const QString& content);
-
-    //样式表
-    void SetPageStyle();
-
-
 signals:
+    void pageRequested(const QString &pageName);
+
+private:
+    void initUi();
+    void setPageStyle();
+
+    QWidget *createPageHeader();
+    QWidget *createTabBar();
+    QWidget *createOverviewPage();
+    QWidget *createLifeStoryPage();
+    QWidget *createTopicPage(
+        const QString &pageKey,
+        const QString &title,
+        const QString &description,
+        const QList<QPair<QString, QString>> &sections);
+    QWidget *createCheckInCard();
+    QWidget *createCompletionCard();
+    QWidget *createManualCard();
+    QWidget *createEvidenceCard();
+    QWidget *createActionCard();
+    QWidget *createTopicSection(
+        const QString &storageKey,
+        const QString &title,
+        const QString &prompt,
+        const QString &defaultText);
+    QPlainTextEdit *createEditor(
+        const QString &storageKey,
+        const QString &defaultText,
+        int minHeight = 70);
+    QPushButton *createEditButton();
+
+    void switchTab(int index);
+    void setEditMode(bool enabled);
+    void saveProfile();
+    void saveCheckIn();
+    void saveEvidence();
+    void loadEvidence();
+    void saveAction();
+    void completeAction();
+    void saveStoryEvent();
+    void deleteStoryEvent();
+    void clearStoryForm();
+    void selectStoryEvent(int index);
+    void rebuildStoryTimeline();
+    void updateCompletion();
+    void updateEditorHeight(QPlainTextEdit *editor);
+    void setStatus(QLabel *label, const QString &text, bool error = false);
+
+private:
+    QButtonGroup *m_tabGroup = nullptr;
+    QButtonGroup *m_moodGroup = nullptr;
+    QStackedWidget *m_contentStack = nullptr;
+    QProgressBar *m_completionBar = nullptr;
+    QLabel *m_completionValue = nullptr;
+    QLabel *m_headerCompletion = nullptr;
+    QLabel *m_headerUpdated = nullptr;
+    QLabel *m_saveStatus = nullptr;
+    QLabel *m_checkInStatus = nullptr;
+    QLabel *m_evidenceStatus = nullptr;
+    QLabel *m_actionStatus = nullptr;
+    QLabel *m_actionDisplay = nullptr;
+    QLineEdit *m_focusEdit = nullptr;
+    QLineEdit *m_evidenceEdit = nullptr;
+    QLineEdit *m_actionEdit = nullptr;
+    QVBoxLayout *m_evidenceListLayout = nullptr;
+    QVBoxLayout *m_storyTimelineLayout = nullptr;
+    QDateEdit *m_storyDateEdit = nullptr;
+    QLineEdit *m_storyTitleEdit = nullptr;
+    QComboBox *m_storyTypeCombo = nullptr;
+    QPlainTextEdit *m_storyDetailEdit = nullptr;
+    QPlainTextEdit *m_storyLearningEdit = nullptr;
+    QLabel *m_storyStatus = nullptr;
+    QLabel *m_storyCount = nullptr;
+    QLabel *m_storyTurningCount = nullptr;
+    QLabel *m_storyAbilityCount = nullptr;
+    QPushButton *m_storyDeleteButton = nullptr;
+    QList<QPlainTextEdit *> m_editors;
+    QList<QPushButton *> m_editButtons;
+    int m_selectedStoryIndex = -1;
+    bool m_editMode = false;
 };
 
 #endif // PERSONINTROPAGE_H
