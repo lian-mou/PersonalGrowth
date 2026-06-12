@@ -1,4 +1,5 @@
 #include "personintropage.h"
+#include "ui/metrics.h"
 
 #include <QButtonGroup>
 #include <QCheckBox>
@@ -10,6 +11,8 @@
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
+#include <QListWidget>
+#include <QListWidgetItem>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -18,6 +21,7 @@
 #include <QPushButton>
 #include <QScrollArea>
 #include <QSettings>
+#include <QShortcut>
 #include <QStackedWidget>
 #include <QStyle>
 #include <QTextDocument>
@@ -49,6 +53,26 @@ QSettings profileSettings()
     return QSettings(QStringLiteral("Sequence"), QStringLiteral("PersonalGrowthSystem"));
 }
 
+void clearLayout(QLayout *layout)
+{
+    if (layout == nullptr) {
+        return;
+    }
+    while (auto *item = layout->takeAt(0)) {
+        if (auto *childLayout = item->layout()) {
+            clearLayout(childLayout);
+            // QLayout is also a QLayoutItem, so deleting both pointers would
+            // double-free nested rows such as the value chip layout.
+            delete childLayout;
+            continue;
+        }
+        if (auto *widget = item->widget()) {
+            delete widget;
+        }
+        delete item;
+    }
+}
+
 }
 
 PersonIntroPage::PersonIntroPage(QWidget *parent)
@@ -77,8 +101,10 @@ void PersonIntroPage::initUi()
     auto *canvas = new QWidget;
     canvas->setObjectName("IntroCanvas");
     auto *layout = new QVBoxLayout(canvas);
-    layout->setContentsMargins(24, 18, 24, 24);
-    layout->setSpacing(14);
+    layout->setContentsMargins(
+        UiMetrics::PageHorizontal, UiMetrics::PageTop,
+        UiMetrics::PageHorizontal, UiMetrics::PageBottom);
+    layout->setSpacing(UiMetrics::SectionGap);
     layout->addWidget(createPageHeader());
     layout->addWidget(createTabBar());
 
@@ -86,16 +112,7 @@ void PersonIntroPage::initUi()
     m_contentStack->setObjectName("IntroContentStack");
     m_contentStack->addWidget(createOverviewPage());
     m_contentStack->addWidget(createLifeStoryPage());
-    m_contentStack->addWidget(createTopicPage(
-        QStringLiteral("values"),
-        QStringLiteral("价值观提取"),
-        QStringLiteral("明确选择标准，让重要决定不再只依赖当下情绪。"),
-        {
-            {QStringLiteral("真正重要的事"), QStringLiteral("什么值得你长期投入时间？")},
-            {QStringLiteral("选择原则"), QStringLiteral("面对两难时，你希望依据什么判断？")},
-            {QStringLiteral("不可妥协的边界"), QStringLiteral("哪些代价是你不愿再支付的？")},
-            {QStringLiteral("理想生活的样子"), QStringLiteral("怎样的日常会让你觉得生活属于自己？")}
-        }));
+    m_contentStack->addWidget(createValuesPage());
     m_contentStack->addWidget(createTopicPage(
         QStringLiteral("health"),
         QStringLiteral("健康状态"),
@@ -118,8 +135,8 @@ QWidget *PersonIntroPage::createPageHeader()
     auto *header = new QWidget;
     header->setObjectName("PageHeader");
     auto *layout = new QHBoxLayout(header);
-    layout->setContentsMargins(20, 15, 18, 15);
-    layout->setSpacing(22);
+    layout->setContentsMargins(22, 18, 20, 18);
+    layout->setSpacing(24);
 
     auto *copy = new QVBoxLayout;
     copy->setSpacing(4);
@@ -128,25 +145,6 @@ QWidget *PersonIntroPage::createPageHeader()
         QStringLiteral("记录自己的运行方式，在需要时更快找到方向。"),
         "PageSubtitle"));
     layout->addLayout(copy, 1);
-
-    auto *purposeRow = new QHBoxLayout;
-    purposeRow->setSpacing(8);
-    const QList<QPair<QString, QString>> purposes = {
-        {QStringLiteral("了解自己"), QStringLiteral("经历与优势")},
-        {QStringLiteral("应对状态"), QStringLiteral("信号与恢复")},
-        {QStringLiteral("做出选择"), QStringLiteral("价值与边界")}
-    };
-    for (const auto &purpose : purposes) {
-        auto *item = new QWidget;
-        item->setObjectName("HeaderPurpose");
-        auto *itemLayout = new QVBoxLayout(item);
-        itemLayout->setContentsMargins(12, 7, 12, 7);
-        itemLayout->setSpacing(1);
-        itemLayout->addWidget(makeLabel(purpose.first, "HeaderPurposeTitle"));
-        itemLayout->addWidget(makeLabel(purpose.second, "HeaderPurposeMeta"));
-        purposeRow->addWidget(item);
-    }
-    layout->addLayout(purposeRow);
 
     auto *statusLayout = new QVBoxLayout;
     statusLayout->setSpacing(4);
@@ -240,8 +238,8 @@ QWidget *PersonIntroPage::createCheckInCard()
     auto *card = new QWidget;
     card->setObjectName("HeroCard");
     auto *layout = new QVBoxLayout(card);
-    layout->setContentsMargins(20, 17, 20, 18);
-    layout->setSpacing(10);
+    layout->setContentsMargins(22, 20, 22, 20);
+    layout->setSpacing(12);
 
     auto *header = new QHBoxLayout;
     auto *title = new QVBoxLayout;
@@ -302,8 +300,8 @@ QWidget *PersonIntroPage::createCompletionCard()
     auto *card = new QWidget;
     card->setObjectName("SideCard");
     auto *layout = new QVBoxLayout(card);
-    layout->setContentsMargins(17, 16, 17, 16);
-    layout->setSpacing(9);
+    layout->setContentsMargins(20, 18, 20, 18);
+    layout->setSpacing(10);
 
     auto *header = new QHBoxLayout;
     header->addWidget(makeLabel(QStringLiteral("说明书完成度"), "CardTitle"));
@@ -342,8 +340,8 @@ QWidget *PersonIntroPage::createManualCard()
     auto *card = new QWidget;
     card->setObjectName("ContentCard");
     auto *layout = new QVBoxLayout(card);
-    layout->setContentsMargins(18, 16, 18, 18);
-    layout->setSpacing(12);
+    layout->setContentsMargins(20, 18, 20, 20);
+    layout->setSpacing(14);
 
     auto *header = new QHBoxLayout;
     header->addWidget(makeLabel(QStringLiteral("我的应对手册"), "SectionTitle"));
@@ -382,8 +380,8 @@ QWidget *PersonIntroPage::createEvidenceCard()
     auto *card = new QWidget;
     card->setObjectName("ContentCard");
     auto *layout = new QVBoxLayout(card);
-    layout->setContentsMargins(18, 16, 18, 18);
-    layout->setSpacing(10);
+    layout->setContentsMargins(20, 18, 20, 20);
+    layout->setSpacing(12);
 
     auto *header = new QHBoxLayout;
     header->addWidget(makeLabel(QStringLiteral("成长证据"), "SectionTitle"));
@@ -419,8 +417,8 @@ QWidget *PersonIntroPage::createActionCard()
     auto *card = new QWidget;
     card->setObjectName("ActionCard");
     auto *layout = new QVBoxLayout(card);
-    layout->setContentsMargins(17, 16, 17, 17);
-    layout->setSpacing(9);
+    layout->setContentsMargins(20, 18, 20, 20);
+    layout->setSpacing(12);
     layout->addWidget(makeLabel(QStringLiteral("下一步行动"), "CardTitle"));
     layout->addWidget(makeLabel(
         QStringLiteral("只留一个现在愿意完成的小行动。"),
@@ -607,6 +605,265 @@ QWidget *PersonIntroPage::createLifeStoryPage()
     return page;
 }
 
+QWidget *PersonIntroPage::createValuesPage()
+{
+    auto *page = new QWidget;
+    auto *pageLayout = new QVBoxLayout(page);
+    pageLayout->setContentsMargins(0, 0, 0, 0);
+    pageLayout->setSpacing(14);
+
+    auto *intro = new QWidget;
+    intro->setObjectName("ValuesHeader");
+    auto *introLayout = new QHBoxLayout(intro);
+    introLayout->setContentsMargins(20, 16, 18, 16);
+    introLayout->setSpacing(16);
+    auto *copy = new QVBoxLayout;
+    copy->setSpacing(4);
+    copy->addWidget(makeLabel(QStringLiteral("价值观提取"), "ValuesTitle"));
+    copy->addWidget(makeLabel(
+        QStringLiteral("从真实选择中提取标准，建立属于自己的价值优先级。"),
+        "BodyText"));
+    introLayout->addLayout(copy, 1);
+    m_valueStatus = makeLabel(QStringLiteral("最多选择 5 项"), "InlineStatus");
+    introLayout->addWidget(m_valueStatus, 0, Qt::AlignVCenter);
+    pageLayout->addWidget(intro);
+
+    auto *stats = new QWidget;
+    stats->setObjectName("ValuesStats");
+    auto *statsLayout = new QHBoxLayout(stats);
+    statsLayout->setContentsMargins(0, 0, 0, 0);
+    statsLayout->setSpacing(1);
+    const QList<QPair<QString, QLabel **>> statItems = {
+        {QStringLiteral("核心价值"), &m_valueSelectedCount},
+        {QStringLiteral("真实证据"), &m_valueEvidenceCount},
+        {QStringLiteral("冲突取舍"), &m_valueConflictCount}
+    };
+    for (const auto &stat : statItems) {
+        auto *item = new QWidget;
+        item->setObjectName("ValuesStatItem");
+        auto *itemLayout = new QVBoxLayout(item);
+        itemLayout->setContentsMargins(14, 10, 14, 10);
+        itemLayout->setSpacing(2);
+        *stat.second = makeLabel(QStringLiteral("0"), "ValuesStatValue");
+        (*stat.second)->setAlignment(Qt::AlignCenter);
+        auto *name = makeLabel(stat.first, "ValuesStatName");
+        name->setAlignment(Qt::AlignCenter);
+        itemLayout->addWidget(*stat.second);
+        itemLayout->addWidget(name);
+        statsLayout->addWidget(item, 1);
+    }
+    pageLayout->addWidget(stats);
+
+    auto *workspace = new QWidget;
+    auto *workspaceLayout = new QHBoxLayout(workspace);
+    workspaceLayout->setContentsMargins(0, 0, 0, 0);
+    workspaceLayout->setSpacing(14);
+
+    auto *leftColumn = new QWidget;
+    auto *leftLayout = new QVBoxLayout(leftColumn);
+    leftLayout->setContentsMargins(0, 0, 0, 0);
+    leftLayout->setSpacing(14);
+
+    auto *libraryCard = new QWidget;
+    libraryCard->setObjectName("ValuesCard");
+    auto *libraryLayout = new QVBoxLayout(libraryCard);
+    libraryLayout->setContentsMargins(18, 16, 18, 18);
+    libraryLayout->setSpacing(10);
+    libraryLayout->addWidget(makeLabel(QStringLiteral("第一步：挑出重要的价值"), "SectionTitle"));
+    libraryLayout->addWidget(makeLabel(
+        QStringLiteral("先凭直觉选择，再用经历验证。不是选择听起来正确的词。"),
+        "SectionMeta"));
+    auto *libraryContainer = new QWidget;
+    m_valueLibraryLayout = new QVBoxLayout(libraryContainer);
+    m_valueLibraryLayout->setContentsMargins(0, 0, 0, 0);
+    m_valueLibraryLayout->setSpacing(7);
+    libraryLayout->addWidget(libraryContainer);
+
+    auto *customRow = new QHBoxLayout;
+    customRow->setSpacing(8);
+    m_customValueEdit = new QLineEdit;
+    m_customValueEdit->setObjectName("ValuesCustomEdit");
+    m_customValueEdit->setMaxLength(12);
+    m_customValueEdit->setPlaceholderText(QStringLiteral("没有合适的词？添加自己的价值"));
+    auto *customButton = makeButton(QStringLiteral("添加价值"), "SecondaryButton");
+    connect(customButton, &QPushButton::clicked, this, &PersonIntroPage::addCustomValue);
+    connect(m_customValueEdit, &QLineEdit::returnPressed, this, &PersonIntroPage::addCustomValue);
+    customRow->addWidget(m_customValueEdit, 1);
+    customRow->addWidget(customButton);
+    libraryLayout->addLayout(customRow);
+    leftLayout->addWidget(libraryCard);
+
+    auto *priorityCard = new QWidget;
+    priorityCard->setObjectName("ValuesCard");
+    auto *priorityLayout = new QVBoxLayout(priorityCard);
+    priorityLayout->setContentsMargins(18, 16, 18, 18);
+    priorityLayout->setSpacing(10);
+    priorityLayout->addWidget(makeLabel(QStringLiteral("第二步：排出优先级"), "SectionTitle"));
+    priorityLayout->addWidget(makeLabel(
+        QStringLiteral("当两个价值发生冲突时，排序会帮助你看清真正的选择标准。"),
+        "SectionMeta"));
+    auto *dragHint = makeLabel(
+        QStringLiteral("按住左侧拖动柄上下移动，顺序会自动保存。"),
+        "ValueDragHint");
+    priorityLayout->addWidget(dragHint);
+    m_valuePriorityList = new QListWidget;
+    m_valuePriorityList->setObjectName("ValuePriorityList");
+    m_valuePriorityList->setDragDropMode(QAbstractItemView::InternalMove);
+    m_valuePriorityList->setDefaultDropAction(Qt::MoveAction);
+    m_valuePriorityList->setDragEnabled(true);
+    m_valuePriorityList->setAcceptDrops(true);
+    m_valuePriorityList->setDragDropOverwriteMode(false);
+    m_valuePriorityList->setDropIndicatorShown(true);
+    m_valuePriorityList->setSelectionMode(QAbstractItemView::SingleSelection);
+    m_valuePriorityList->setUniformItemSizes(true);
+    m_valuePriorityList->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    m_valuePriorityList->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    m_valuePriorityList->setSpacing(6);
+    connect(m_valuePriorityList->model(), &QAbstractItemModel::rowsMoved,
+            this, [this]() {
+                persistValuePriority();
+            });
+    auto *moveUpShortcut = new QShortcut(
+        QKeySequence(Qt::CTRL | Qt::Key_Up), m_valuePriorityList);
+    auto *moveDownShortcut = new QShortcut(
+        QKeySequence(Qt::CTRL | Qt::Key_Down), m_valuePriorityList);
+    connect(moveUpShortcut, &QShortcut::activated, this, [this]() {
+        moveValue(m_valuePriorityList->currentRow(), -1);
+    });
+    connect(moveDownShortcut, &QShortcut::activated, this, [this]() {
+        moveValue(m_valuePriorityList->currentRow(), 1);
+    });
+    priorityLayout->addWidget(m_valuePriorityList);
+    leftLayout->addWidget(priorityCard);
+    leftLayout->addStretch();
+
+    auto *rightColumn = new QWidget;
+    rightColumn->setFixedWidth(360);
+    auto *rightLayout = new QVBoxLayout(rightColumn);
+    rightLayout->setContentsMargins(0, 0, 0, 0);
+    rightLayout->setSpacing(14);
+
+    auto *evidenceCard = new QWidget;
+    evidenceCard->setObjectName("ValuesCard");
+    auto *evidenceLayout = new QVBoxLayout(evidenceCard);
+    evidenceLayout->setContentsMargins(18, 16, 18, 18);
+    evidenceLayout->setSpacing(9);
+    evidenceLayout->addWidget(makeLabel(QStringLiteral("第三步：用经历验证"), "SectionTitle"));
+    evidenceLayout->addWidget(makeLabel(
+        QStringLiteral("写下一次你真正践行了这个价值的选择。"),
+        "SectionMeta"));
+    m_valueEvidenceCombo = new QComboBox;
+    m_valueEvidenceCombo->setObjectName("ValuesEvidenceCombo");
+    evidenceLayout->addWidget(m_valueEvidenceCombo);
+    auto *evidenceInputRow = new QHBoxLayout;
+    evidenceInputRow->setSpacing(8);
+    m_valueEvidenceEdit = new QLineEdit;
+    m_valueEvidenceEdit->setObjectName("ValuesEvidenceEdit");
+    m_valueEvidenceEdit->setMaxLength(120);
+    m_valueEvidenceEdit->setPlaceholderText(QStringLiteral("例如：拒绝不合理加班，守住健康"));
+    m_valueEvidenceButton = makeButton(
+        QStringLiteral("添加证据"), "ValuesEvidenceButton");
+    connect(m_valueEvidenceButton, &QPushButton::clicked, this, &PersonIntroPage::saveValueEvidence);
+    connect(m_valueEvidenceEdit, &QLineEdit::returnPressed, this, &PersonIntroPage::saveValueEvidence);
+    evidenceInputRow->addWidget(m_valueEvidenceEdit, 1);
+    evidenceInputRow->addWidget(m_valueEvidenceButton);
+    evidenceLayout->addLayout(evidenceInputRow);
+    auto *evidenceContainer = new QWidget;
+    m_valueEvidenceLayout = new QVBoxLayout(evidenceContainer);
+    m_valueEvidenceLayout->setContentsMargins(0, 0, 0, 0);
+    m_valueEvidenceLayout->setSpacing(6);
+    evidenceLayout->addWidget(evidenceContainer);
+    rightLayout->addWidget(evidenceCard);
+
+    auto *conflictCard = new QWidget;
+    conflictCard->setObjectName("ValuesCard");
+    auto *conflictLayout = new QVBoxLayout(conflictCard);
+    conflictLayout->setContentsMargins(18, 16, 18, 18);
+    conflictLayout->setSpacing(8);
+    conflictLayout->addWidget(makeLabel(QStringLiteral("价值冲突实验"), "SectionTitle"));
+    conflictLayout->addWidget(makeLabel(
+        QStringLiteral("记录一次两种价值拉扯时，你最终如何取舍。"),
+        "SectionMeta"));
+    auto *comboRow = new QHBoxLayout;
+    comboRow->setSpacing(7);
+    m_conflictFirstCombo = new QComboBox;
+    m_conflictSecondCombo = new QComboBox;
+    m_conflictFirstCombo->setObjectName("ValuesConflictFirstCombo");
+    m_conflictSecondCombo->setObjectName("ValuesConflictSecondCombo");
+    comboRow->addWidget(m_conflictFirstCombo, 1);
+    comboRow->addWidget(m_conflictSecondCombo, 1);
+    connect(m_conflictFirstCombo, &QComboBox::currentIndexChanged, this, [this](int index) {
+        if (index == m_conflictSecondCombo->currentIndex()
+            && m_conflictSecondCombo->count() > 1) {
+            m_conflictSecondCombo->setCurrentIndex(
+                index == m_conflictSecondCombo->count() - 1 ? index - 1 : index + 1);
+        }
+    });
+    connect(m_conflictSecondCombo, &QComboBox::currentIndexChanged, this, [this](int index) {
+        if (index == m_conflictFirstCombo->currentIndex()
+            && m_conflictFirstCombo->count() > 1) {
+            m_conflictFirstCombo->setCurrentIndex(
+                index == m_conflictFirstCombo->count() - 1 ? index - 1 : index + 1);
+        }
+    });
+    conflictLayout->addLayout(comboRow);
+    m_conflictScenarioEdit = new QLineEdit;
+    m_conflictScenarioEdit->setObjectName("ValuesConflictScenarioEdit");
+    m_conflictScenarioEdit->setMaxLength(80);
+    m_conflictScenarioEdit->setPlaceholderText(QStringLiteral("发生冲突的具体场景"));
+    conflictLayout->addWidget(m_conflictScenarioEdit);
+    m_conflictDecisionEdit = new QLineEdit;
+    m_conflictDecisionEdit->setObjectName("ValuesConflictDecisionEdit");
+    m_conflictDecisionEdit->setMaxLength(120);
+    m_conflictDecisionEdit->setPlaceholderText(QStringLiteral("你最终选择了什么，为什么"));
+    conflictLayout->addWidget(m_conflictDecisionEdit);
+    m_valueConflictButton = makeButton(
+        QStringLiteral("保存这次取舍"), "ValuesConflictButton");
+    connect(m_valueConflictButton, &QPushButton::clicked, this, &PersonIntroPage::saveValueConflict);
+    conflictLayout->addWidget(m_valueConflictButton, 0, Qt::AlignRight);
+    auto *conflictContainer = new QWidget;
+    m_valueConflictLayout = new QVBoxLayout(conflictContainer);
+    m_valueConflictLayout->setContentsMargins(0, 0, 0, 0);
+    m_valueConflictLayout->setSpacing(6);
+    conflictLayout->addWidget(conflictContainer);
+    rightLayout->addWidget(conflictCard);
+    rightLayout->addStretch();
+
+    workspaceLayout->addWidget(leftColumn, 1);
+    workspaceLayout->addWidget(rightColumn);
+    pageLayout->addWidget(workspace);
+
+    auto *declarationCard = new QWidget;
+    declarationCard->setObjectName("ValuesDeclaration");
+    auto *declarationLayout = new QHBoxLayout(declarationCard);
+    declarationLayout->setContentsMargins(18, 16, 18, 16);
+    declarationLayout->setSpacing(16);
+    auto *declarationCopy = new QVBoxLayout;
+    declarationCopy->setSpacing(4);
+    declarationCopy->addWidget(makeLabel(QStringLiteral("我的选择声明"), "SectionTitle"));
+    m_valueSummary = makeLabel(
+        QStringLiteral("选择核心价值并补充证据后，这里会形成你的价值摘要。"),
+        "ValuesSummary");
+    declarationCopy->addWidget(m_valueSummary);
+    declarationLayout->addLayout(declarationCopy, 1);
+    m_valueDeclarationEdit = new QPlainTextEdit;
+    m_valueDeclarationEdit->setObjectName("ValuesDeclarationEdit");
+    m_valueDeclarationEdit->setPlaceholderText(QStringLiteral("补充一句你希望长期遵守的选择原则"));
+    m_valueDeclarationEdit->setPlainText(profileSettings().value(
+        QStringLiteral("personIntro/values/declaration")).toString());
+    m_valueDeclarationEdit->setFixedSize(330, 72);
+    declarationLayout->addWidget(m_valueDeclarationEdit);
+    auto *saveDeclaration = makeButton(
+        QStringLiteral("保存声明"), "ValuesDeclarationButton");
+    connect(saveDeclaration, &QPushButton::clicked, this, &PersonIntroPage::saveValueDeclaration);
+    declarationLayout->addWidget(saveDeclaration, 0, Qt::AlignBottom);
+    pageLayout->addWidget(declarationCard);
+    pageLayout->addStretch();
+
+    rebuildValueWorkspace();
+    return page;
+}
+
 QWidget *PersonIntroPage::createTopicPage(
     const QString &pageKey,
     const QString &title,
@@ -676,6 +933,8 @@ QPlainTextEdit *PersonIntroPage::createEditor(
     editor->setProperty("defaultText", defaultText);
     editor->setReadOnly(true);
     editor->setTabChangesFocus(true);
+    editor->setLineWrapMode(QPlainTextEdit::WidgetWidth);
+    editor->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     editor->setPlaceholderText(QStringLiteral("点击编辑后填写"));
     editor->setPlainText(settings.value(
         QStringLiteral("personIntro/profile/%1").arg(storageKey),
@@ -1074,6 +1333,385 @@ void PersonIntroPage::rebuildStoryTimeline()
     m_storyAbilityCount->setText(QString::number(abilityCount));
 }
 
+void PersonIntroPage::toggleValue(const QString &value, bool checked)
+{
+    auto settings = profileSettings();
+    QStringList selected = settings.value(
+        QStringLiteral("personIntro/values/selected")).toStringList();
+    if (checked) {
+        if (selected.contains(value)) {
+            return;
+        }
+        if (selected.size() >= 5) {
+            if (auto *button = qobject_cast<QPushButton *>(sender())) {
+                button->blockSignals(true);
+                button->setChecked(false);
+                button->blockSignals(false);
+            }
+            setStatus(m_valueStatus, QStringLiteral("最多保留 5 个核心价值"), true);
+            return;
+        }
+        selected.append(value);
+    } else {
+        selected.removeAll(value);
+    }
+    settings.setValue(QStringLiteral("personIntro/values/selected"), selected);
+    settings.sync();
+    setStatus(m_valueStatus, QStringLiteral("已选择 %1 / 5").arg(selected.size()));
+    refreshValueSelectionUi();
+}
+
+void PersonIntroPage::addCustomValue()
+{
+    const QString value = m_customValueEdit->text().trimmed();
+    if (value.isEmpty()) {
+        setStatus(m_valueStatus, QStringLiteral("先写下价值名称"), true);
+        return;
+    }
+    auto settings = profileSettings();
+    QStringList custom = settings.value(
+        QStringLiteral("personIntro/values/custom")).toStringList();
+    const QStringList defaults = {
+        QStringLiteral("自由"), QStringLiteral("成长"), QStringLiteral("健康"),
+        QStringLiteral("关系"), QStringLiteral("诚实"), QStringLiteral("稳定"),
+        QStringLiteral("创造"), QStringLiteral("责任"), QStringLiteral("尊重"),
+        QStringLiteral("独立"), QStringLiteral("安全"), QStringLiteral("贡献"),
+        QStringLiteral("探索"), QStringLiteral("公平"), QStringLiteral("家庭"),
+        QStringLiteral("成就")
+    };
+    if (defaults.contains(value) || custom.contains(value)) {
+        setStatus(m_valueStatus, QStringLiteral("这个价值已经存在"), true);
+        return;
+    }
+    custom.append(value);
+    settings.setValue(QStringLiteral("personIntro/values/custom"), custom);
+    settings.sync();
+    m_customValueEdit->clear();
+    setStatus(m_valueStatus, QStringLiteral("已添加“%1”").arg(value));
+    rebuildValueWorkspace();
+}
+
+void PersonIntroPage::rebuildValueWorkspace()
+{
+    if (m_valueLibraryLayout == nullptr) {
+        return;
+    }
+    clearLayout(m_valueLibraryLayout);
+    clearLayout(m_valueEvidenceLayout);
+    clearLayout(m_valueConflictLayout);
+    m_valueButtons.clear();
+
+    auto settings = profileSettings();
+    const QStringList defaults = {
+        QStringLiteral("自由"), QStringLiteral("成长"), QStringLiteral("健康"),
+        QStringLiteral("关系"), QStringLiteral("诚实"), QStringLiteral("稳定"),
+        QStringLiteral("创造"), QStringLiteral("责任"), QStringLiteral("尊重"),
+        QStringLiteral("独立"), QStringLiteral("安全"), QStringLiteral("贡献"),
+        QStringLiteral("探索"), QStringLiteral("公平"), QStringLiteral("家庭"),
+        QStringLiteral("成就")
+    };
+    QStringList customValues;
+    const QStringList storedCustomValues = settings.value(
+        QStringLiteral("personIntro/values/custom")).toStringList();
+    for (const QString &storedValue : storedCustomValues) {
+        const QString value = storedValue.trimmed();
+        if (!value.isEmpty() && !defaults.contains(value) && !customValues.contains(value)) {
+            customValues.append(value);
+        }
+    }
+
+    QStringList values = defaults;
+    values.append(customValues);
+
+    QStringList selected;
+    const QStringList storedSelected = settings.value(
+        QStringLiteral("personIntro/values/selected")).toStringList();
+    for (const QString &storedValue : storedSelected) {
+        const QString value = storedValue.trimmed();
+        if (values.contains(value) && !selected.contains(value) && selected.size() < 5) {
+            selected.append(value);
+        }
+    }
+    if (customValues != storedCustomValues || selected != storedSelected) {
+        settings.setValue(QStringLiteral("personIntro/values/custom"), customValues);
+        settings.setValue(QStringLiteral("personIntro/values/selected"), selected);
+        settings.sync();
+    }
+
+    for (int start = 0; start < values.size(); start += 4) {
+        auto *row = new QHBoxLayout;
+        row->setSpacing(7);
+        for (int index = start; index < qMin(start + 4, values.size()); ++index) {
+            const QString value = values[index];
+            auto *button = makeButton(value, "ValueChip");
+            button->setCheckable(true);
+            button->setChecked(selected.contains(value));
+            connect(button, &QPushButton::toggled, this, [this, value](bool checked) {
+                toggleValue(value, checked);
+            });
+            row->addWidget(button, 1);
+            m_valueButtons.append(button);
+        }
+        for (int missing = row->count(); missing < 4; ++missing) {
+            row->addStretch(1);
+        }
+        m_valueLibraryLayout->addLayout(row);
+    }
+
+    const QJsonArray evidence = QJsonDocument::fromJson(
+        settings.value(QStringLiteral("personIntro/values/evidence")).toByteArray()).array();
+    for (int index = 0; index < qMin(4, evidence.size()); ++index) {
+        const QJsonObject item = evidence.at(index).toObject();
+        auto *row = new QWidget;
+        row->setObjectName("ValueEvidenceRow");
+        auto *rowLayout = new QVBoxLayout(row);
+        rowLayout->setContentsMargins(9, 7, 9, 7);
+        rowLayout->setSpacing(2);
+        rowLayout->addWidget(makeLabel(
+            item.value(QStringLiteral("value")).toString(),
+            "ValueEvidenceName"));
+        rowLayout->addWidget(makeLabel(
+            item.value(QStringLiteral("text")).toString(),
+            "ValueEvidenceText"));
+        m_valueEvidenceLayout->addWidget(row);
+    }
+
+    const QJsonArray conflicts = QJsonDocument::fromJson(
+        settings.value(QStringLiteral("personIntro/values/conflicts")).toByteArray()).array();
+    for (int index = 0; index < qMin(3, conflicts.size()); ++index) {
+        const QJsonObject item = conflicts.at(index).toObject();
+        auto *row = new QWidget;
+        row->setObjectName("ValueConflictRow");
+        auto *rowLayout = new QVBoxLayout(row);
+        rowLayout->setContentsMargins(9, 7, 9, 7);
+        rowLayout->setSpacing(2);
+        rowLayout->addWidget(makeLabel(
+            QStringLiteral("%1 × %2").arg(
+                item.value(QStringLiteral("first")).toString(),
+                item.value(QStringLiteral("second")).toString()),
+            "ValueConflictTitle"));
+        rowLayout->addWidget(makeLabel(
+            item.value(QStringLiteral("decision")).toString(),
+            "ValueConflictText"));
+        m_valueConflictLayout->addWidget(row);
+    }
+
+    m_valueEvidenceCount->setText(QString::number(evidence.size()));
+    m_valueConflictCount->setText(QString::number(conflicts.size()));
+    refreshValueSelectionUi();
+    updateCompletion();
+}
+
+void PersonIntroPage::refreshValueSelectionUi(bool rebuildPriority)
+{
+    if (m_valuePriorityList == nullptr) {
+        return;
+    }
+
+    auto settings = profileSettings();
+    const QStringList selected = settings.value(
+        QStringLiteral("personIntro/values/selected")).toStringList();
+    const QString previousEvidenceValue = m_valueEvidenceCombo->currentText();
+    const QString previousConflictFirst = m_conflictFirstCombo->currentText();
+    const QString previousConflictSecond = m_conflictSecondCombo->currentText();
+
+    if (rebuildPriority) {
+        m_valuePriorityList->setUpdatesEnabled(false);
+        m_valuePriorityList->clear();
+        if (selected.isEmpty()) {
+            auto *emptyItem = new QListWidgetItem(
+                QStringLiteral("选择价值后，可在这里拖动调整优先级"));
+            emptyItem->setFlags(Qt::NoItemFlags);
+            emptyItem->setTextAlignment(Qt::AlignCenter);
+            m_valuePriorityList->addItem(emptyItem);
+            m_valuePriorityList->setFixedHeight(58);
+        } else {
+            for (int index = 0; index < selected.size(); ++index) {
+                auto *item = new QListWidgetItem(QStringLiteral("⋮⋮   %1   %2")
+                    .arg(index + 1)
+                    .arg(selected[index]));
+                item->setData(Qt::UserRole, selected[index]);
+                item->setToolTip(QStringLiteral("拖动调整顺序，Ctrl+↑ / Ctrl+↓ 也可移动"));
+                item->setFlags(
+                    Qt::ItemIsEnabled | Qt::ItemIsSelectable
+                    | Qt::ItemIsDragEnabled | Qt::ItemIsDropEnabled);
+                item->setSizeHint(QSize(0, 42));
+                m_valuePriorityList->addItem(item);
+            }
+            m_valuePriorityList->setFixedHeight(selected.size() * 48 + 4);
+        }
+        m_valuePriorityList->setUpdatesEnabled(true);
+        m_valuePriorityList->viewport()->update();
+    }
+
+    for (auto *combo : {m_valueEvidenceCombo, m_conflictFirstCombo, m_conflictSecondCombo}) {
+        combo->blockSignals(true);
+        combo->clear();
+        combo->addItems(selected);
+        combo->blockSignals(false);
+    }
+
+    const auto restoreComboValue = [](QComboBox *combo, const QString &value) {
+        const int index = combo->findText(value);
+        if (index >= 0) {
+            combo->setCurrentIndex(index);
+        }
+    };
+    restoreComboValue(m_valueEvidenceCombo, previousEvidenceValue);
+    restoreComboValue(m_conflictFirstCombo, previousConflictFirst);
+    restoreComboValue(m_conflictSecondCombo, previousConflictSecond);
+    if (m_conflictSecondCombo->currentIndex() == m_conflictFirstCombo->currentIndex()
+        && m_conflictSecondCombo->count() > 1) {
+        m_conflictSecondCombo->setCurrentIndex(
+            m_conflictFirstCombo->currentIndex() == 0 ? 1 : 0);
+    }
+
+    const bool hasValue = !selected.isEmpty();
+    const bool hasConflictPair = selected.size() >= 2;
+    m_valueEvidenceCombo->setEnabled(hasValue);
+    m_valueEvidenceEdit->setEnabled(hasValue);
+    m_valueEvidenceButton->setEnabled(hasValue);
+    m_conflictFirstCombo->setEnabled(hasConflictPair);
+    m_conflictSecondCombo->setEnabled(hasConflictPair);
+    m_conflictScenarioEdit->setEnabled(hasConflictPair);
+    m_conflictDecisionEdit->setEnabled(hasConflictPair);
+    m_valueConflictButton->setEnabled(hasConflictPair);
+
+    const QJsonArray evidence = QJsonDocument::fromJson(
+        settings.value(QStringLiteral("personIntro/values/evidence")).toByteArray()).array();
+    m_valueSelectedCount->setText(QString::number(selected.size()));
+    if (selected.isEmpty()) {
+        m_valueSummary->setText(QStringLiteral(
+            "选择核心价值并补充证据后，这里会形成你的价值摘要。"));
+    } else {
+        m_valueSummary->setText(QStringLiteral(
+            "当前最重要的是 %1。已有 %2 条真实经历支持这些选择。")
+            .arg(selected.mid(0, 3).join(QStringLiteral("、")))
+            .arg(evidence.size()));
+    }
+    updateCompletion();
+}
+
+void PersonIntroPage::persistValuePriority()
+{
+    QStringList selected;
+    for (int index = 0; index < m_valuePriorityList->count(); ++index) {
+        const QString value = m_valuePriorityList->item(index)->data(Qt::UserRole).toString();
+        if (!value.isEmpty()) {
+            selected.append(value);
+        }
+    }
+    if (selected.isEmpty()) {
+        return;
+    }
+
+    auto settings = profileSettings();
+    settings.setValue(QStringLiteral("personIntro/values/selected"), selected);
+    settings.sync();
+    for (int index = 0; index < m_valuePriorityList->count(); ++index) {
+        auto *item = m_valuePriorityList->item(index);
+        item->setText(QStringLiteral("⋮⋮   %1   %2")
+            .arg(index + 1)
+            .arg(item->data(Qt::UserRole).toString()));
+    }
+    refreshValueSelectionUi(false);
+    setStatus(m_valueStatus, QStringLiteral("优先级已自动保存"));
+}
+
+void PersonIntroPage::moveValue(int index, int direction)
+{
+    auto settings = profileSettings();
+    QStringList selected = settings.value(
+        QStringLiteral("personIntro/values/selected")).toStringList();
+    const int target = index + direction;
+    if (index < 0 || index >= selected.size() || target < 0 || target >= selected.size()) {
+        return;
+    }
+    selected.swapItemsAt(index, target);
+    settings.setValue(QStringLiteral("personIntro/values/selected"), selected);
+    settings.sync();
+    refreshValueSelectionUi();
+    m_valuePriorityList->setCurrentRow(target);
+    setStatus(m_valueStatus, QStringLiteral("优先级已自动保存"));
+}
+
+void PersonIntroPage::saveValueEvidence()
+{
+    const QString value = m_valueEvidenceCombo->currentText();
+    const QString text = m_valueEvidenceEdit->text().trimmed();
+    if (value.isEmpty() || text.isEmpty()) {
+        setStatus(m_valueStatus, QStringLiteral("先选择价值并写下真实经历"), true);
+        return;
+    }
+    auto settings = profileSettings();
+    QJsonArray evidence = QJsonDocument::fromJson(
+        settings.value(QStringLiteral("personIntro/values/evidence")).toByteArray()).array();
+    QJsonArray updated;
+    updated.append(QJsonObject {
+        {QStringLiteral("value"), value},
+        {QStringLiteral("text"), text},
+        {QStringLiteral("date"), QDate::currentDate().toString(Qt::ISODate)}
+    });
+    for (const auto &item : evidence) {
+        updated.append(item);
+    }
+    settings.setValue(
+        QStringLiteral("personIntro/values/evidence"),
+        QJsonDocument(updated).toJson(QJsonDocument::Compact));
+    settings.sync();
+    m_valueEvidenceEdit->clear();
+    setStatus(m_valueStatus, QStringLiteral("价值证据已添加"));
+    rebuildValueWorkspace();
+}
+
+void PersonIntroPage::saveValueConflict()
+{
+    const QString first = m_conflictFirstCombo->currentText();
+    const QString second = m_conflictSecondCombo->currentText();
+    const QString scenario = m_conflictScenarioEdit->text().trimmed();
+    const QString decision = m_conflictDecisionEdit->text().trimmed();
+    if (first.isEmpty() || second.isEmpty() || first == second
+        || scenario.isEmpty() || decision.isEmpty()) {
+        setStatus(m_valueStatus, QStringLiteral("请选择两个不同价值并完成取舍记录"), true);
+        return;
+    }
+    auto settings = profileSettings();
+    QJsonArray conflicts = QJsonDocument::fromJson(
+        settings.value(QStringLiteral("personIntro/values/conflicts")).toByteArray()).array();
+    QJsonArray updated;
+    updated.append(QJsonObject {
+        {QStringLiteral("first"), first},
+        {QStringLiteral("second"), second},
+        {QStringLiteral("scenario"), scenario},
+        {QStringLiteral("decision"), decision}
+    });
+    for (const auto &item : conflicts) {
+        updated.append(item);
+    }
+    settings.setValue(
+        QStringLiteral("personIntro/values/conflicts"),
+        QJsonDocument(updated).toJson(QJsonDocument::Compact));
+    settings.sync();
+    m_conflictScenarioEdit->clear();
+    m_conflictDecisionEdit->clear();
+    setStatus(m_valueStatus, QStringLiteral("这次取舍已保存"));
+    rebuildValueWorkspace();
+}
+
+void PersonIntroPage::saveValueDeclaration()
+{
+    const QString declaration = m_valueDeclarationEdit->toPlainText().trimmed();
+    if (declaration.isEmpty()) {
+        setStatus(m_valueStatus, QStringLiteral("先写下一句选择原则"), true);
+        return;
+    }
+    auto settings = profileSettings();
+    settings.setValue(QStringLiteral("personIntro/values/declaration"), declaration);
+    settings.sync();
+    setStatus(m_valueStatus, QStringLiteral("选择声明已保存"));
+    updateCompletion();
+}
+
 void PersonIntroPage::updateCompletion()
 {
     if (m_completionBar == nullptr || m_completionValue == nullptr) {
@@ -1089,10 +1727,28 @@ void PersonIntroPage::updateCompletion()
         profileSettings().value(
             QStringLiteral("personIntro/story/events")).toByteArray()).array();
     const int storyWeight = storyEvents.isEmpty() ? 0 : 1;
-    const int total = m_editors.size() + 1;
+    const QStringList selectedValues = profileSettings().value(
+        QStringLiteral("personIntro/values/selected")).toStringList();
+    const QJsonArray valueEvidence = QJsonDocument::fromJson(
+        profileSettings().value(
+            QStringLiteral("personIntro/values/evidence")).toByteArray()).array();
+    bool hasSelectedValueEvidence = false;
+    for (const auto &entry : valueEvidence) {
+        if (selectedValues.contains(
+                entry.toObject().value(QStringLiteral("value")).toString())) {
+            hasSelectedValueEvidence = true;
+            break;
+        }
+    }
+    const QString declaration = profileSettings().value(
+        QStringLiteral("personIntro/values/declaration")).toString();
+    const int valuesWeight = selectedValues.size() >= 3
+        && hasSelectedValueEvidence
+        && !declaration.trimmed().isEmpty() ? 1 : 0;
+    const int total = m_editors.size() + 2;
     const int percent = total == 0
         ? 0
-        : qRound(100.0 * (completed + storyWeight) / total);
+        : qRound(100.0 * (completed + storyWeight + valuesWeight) / total);
     m_completionBar->setValue(percent);
     m_completionValue->setText(QStringLiteral("%1%").arg(percent));
     if (m_headerCompletion != nullptr) {
@@ -1124,34 +1780,30 @@ void PersonIntroPage::setPageStyle()
 {
     setStyleSheet(R"(
         #PersonIntroPage, #IntroCanvas, #IntroScrollArea, #IntroContentStack {
-            background: #F0F7F0;
+            background: #F3F7F3;
             border: none;
         }
 
-        QLabel, QPushButton, QLineEdit, QPlainTextEdit, QDateEdit, QComboBox {
-            font-family: "Microsoft YaHei";
-        }
-
         QLabel {
-            color: #4A5568;
-            font-size: 12px;
+            color: #46564D;
+            font-size: 13px;
         }
 
         #PageTitle {
             color: #24352B;
             font-size: 20px;
-            font-weight: 700;
+            font-weight: 600;
         }
 
         #PageHeader {
-            background: #F8FBF8;
-            border: 1px solid #C9DECD;
+            background: #FBFCFB;
+            border: 1px solid #D4E2D7;
             border-radius: 10px;
         }
 
         #PageSubtitle, #SectionMeta {
-            color: #718078;
-            font-size: 10px;
+            color: #66766D;
+            font-size: 12px;
         }
 
         #HeaderPurpose {
@@ -1162,24 +1814,24 @@ void PersonIntroPage::setPageStyle()
 
         #HeaderPurposeTitle {
             color: #315A42;
-            font-size: 10px;
-            font-weight: 700;
+            font-size: 12px;
+            font-weight: 600;
         }
 
         #HeaderPurposeMeta, #HeaderUpdated, #HeaderStatusLabel {
-            color: #718078;
-            font-size: 9px;
+            color: #66766D;
+            font-size: 11px;
         }
 
         #HeaderCompletion {
             color: #2D5A3D;
-            font-size: 13px;
-            font-weight: 700;
+            font-size: 14px;
+            font-weight: 600;
         }
 
         #SaveStatus, #InlineStatus {
             color: #5A7563;
-            font-size: 10px;
+            font-size: 11px;
         }
 
         #SaveStatus[error="true"], #InlineStatus[error="true"] {
@@ -1199,7 +1851,7 @@ void PersonIntroPage::setPageStyle()
             background: #FBFCFA;
             border: none;
             border-radius: 0;
-            font-size: 12px;
+            font-size: 13px;
             font-weight: 500;
         }
 
@@ -1221,18 +1873,18 @@ void PersonIntroPage::setPageStyle()
         #TabButton:checked {
             color: #FFFFFF;
             background: #477F67;
-            font-weight: 700;
+            font-weight: 600;
         }
 
         #HeroCard, #ContentCard, #SideCard, #ActionCard, #TopicHeader, #TopicCard {
             background: #FFFFFF;
-            border: 1px solid #D0E2D3;
+            border: 1px solid #D7E4DA;
             border-radius: 10px;
         }
 
         #StoryHeader, #StoryTimelineCard, #StoryEditorCard {
             background: #FFFFFF;
-            border: 1px solid #D0E2D3;
+            border: 1px solid #D7E4DA;
             border-radius: 10px;
         }
 
@@ -1244,7 +1896,7 @@ void PersonIntroPage::setPageStyle()
         #StoryTitle {
             color: #24352B;
             font-size: 18px;
-            font-weight: 700;
+            font-weight: 600;
         }
 
         #StoryStats {
@@ -1261,12 +1913,12 @@ void PersonIntroPage::setPageStyle()
         #StoryStatValue {
             color: #2D5A3D;
             font-size: 18px;
-            font-weight: 700;
+            font-weight: 600;
         }
 
         #StoryStatName {
-            color: #718078;
-            font-size: 9px;
+            color: #66766D;
+            font-size: 11px;
         }
 
         #StoryEventRow {
@@ -1287,19 +1939,19 @@ void PersonIntroPage::setPageStyle()
 
         #StoryYear {
             color: #315A42;
-            font-size: 11px;
-            font-weight: 700;
+            font-size: 12px;
+            font-weight: 600;
         }
 
         #StoryDate {
-            color: #718078;
-            font-size: 9px;
+            color: #66766D;
+            font-size: 11px;
         }
 
         #StoryEventTitle {
             color: #2F4437;
-            font-size: 12px;
-            font-weight: 700;
+            font-size: 13px;
+            font-weight: 600;
         }
 
         #StoryTypeTag {
@@ -1307,18 +1959,18 @@ void PersonIntroPage::setPageStyle()
             background: #E8F5E9;
             border-radius: 7px;
             padding: 2px 7px;
-            font-size: 9px;
-            font-weight: 600;
+            font-size: 11px;
+            font-weight: 500;
         }
 
         #StoryExcerpt {
             color: #52645A;
-            font-size: 10px;
+            font-size: 12px;
         }
 
         #StoryLearning {
             color: #3D7052;
-            font-size: 9px;
+            font-size: 11px;
         }
 
         #StoryOpenButton {
@@ -1327,7 +1979,7 @@ void PersonIntroPage::setPageStyle()
             background: transparent;
             border: none;
             padding: 4px 7px;
-            font-size: 10px;
+            font-size: 12px;
         }
 
         #StoryOpenButton:hover {
@@ -1342,8 +1994,8 @@ void PersonIntroPage::setPageStyle()
 
         #FieldLabel {
             color: #405148;
-            font-size: 10px;
-            font-weight: 600;
+            font-size: 12px;
+            font-weight: 500;
         }
 
         #StoryDateEdit, #StoryLineEdit, #StoryTypeCombo, #StoryTextEdit {
@@ -1353,7 +2005,7 @@ void PersonIntroPage::setPageStyle()
             border-radius: 7px;
             padding: 7px 9px;
             selection-background-color: #A8D5BA;
-            font-size: 10px;
+            font-size: 12px;
         }
 
         #StoryDateEdit, #StoryLineEdit, #StoryTypeCombo {
@@ -1383,13 +2035,183 @@ void PersonIntroPage::setPageStyle()
             text-decoration: underline;
         }
 
-        #HeroCard {
+        #ValuesHeader, #ValuesCard, #ValuesDeclaration {
+            background: #FFFFFF;
+            border: 1px solid #D7E4DA;
+            border-radius: 10px;
+        }
+
+        #ValuesHeader {
             background: #F8FBF8;
             border-color: #BCD7C1;
         }
 
-        #ActionCard {
+        #ValuesTitle {
+            color: #24352B;
+            font-size: 18px;
+            font-weight: 600;
+        }
+
+        #ValuesStats {
+            background: #DCE7DE;
+            border: none;
+            border-radius: 9px;
+        }
+
+        #ValuesStatItem {
+            background: #FFFFFF;
+            border: none;
+        }
+
+        #ValuesStatValue {
+            color: #2D5A3D;
+            font-size: 18px;
+            font-weight: 600;
+        }
+
+        #ValuesStatName {
+            color: #66766D;
+            font-size: 11px;
+        }
+
+        #ValueChip {
+            min-height: 34px;
+            color: #52645A;
             background: #F8FBF8;
+            border: 1px solid #D7E4DA;
+            border-radius: 8px;
+            padding: 5px 8px;
+            font-size: 11px;
+            font-weight: 500;
+        }
+
+        #ValueChip:hover {
+            color: #315A42;
+            background: #EEF5EF;
+            border-color: #AACBB2;
+        }
+
+        #ValueChip:checked {
+            color: #FFFFFF;
+            background: #4A7C63;
+            border-color: #4A7C63;
+            font-weight: 600;
+        }
+
+        #ValueDragHint {
+            color: #718078;
+            font-size: 10px;
+        }
+
+        #ValuePriorityList {
+            color: #2F4437;
+            background: transparent;
+            border: none;
+            outline: none;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        #ValuePriorityList::item {
+            color: #2F4437;
+            background: #FAFCFA;
+            border: 1px solid #DFEAE1;
+            border-radius: 8px;
+            padding: 8px 10px;
+        }
+
+        #ValuePriorityList::item:hover {
+            background: #F1F7F2;
+            border-color: #B9D4BE;
+        }
+
+        #ValuePriorityList::item:selected {
+            color: #244F35;
+            background: #E8F3EA;
+            border-color: #8DB79A;
+        }
+
+        #ValuePriorityList:focus {
+            border: 1px solid #4A7C63;
+            border-radius: 8px;
+        }
+
+        #ValuesEmpty {
+            color: #718078;
+            background: #F8FBF8;
+            border: 1px dashed #C8DCCB;
+            border-radius: 8px;
+            padding: 18px;
+            font-size: 10px;
+        }
+
+        #ValuesCustomEdit, #ValuesEvidenceCombo, #ValuesEvidenceEdit,
+        #ValuesConflictFirstCombo, #ValuesConflictSecondCombo,
+        #ValuesConflictScenarioEdit, #ValuesConflictDecisionEdit,
+        #ValuesDeclarationEdit {
+            color: #405148;
+            background: #FAFCFA;
+            border: 1px solid #D4E3D6;
+            border-radius: 7px;
+            padding: 7px 9px;
+            selection-background-color: #A8D5BA;
+            font-size: 10px;
+        }
+
+        #ValuesCustomEdit, #ValuesEvidenceCombo, #ValuesEvidenceEdit,
+        #ValuesConflictFirstCombo, #ValuesConflictSecondCombo,
+        #ValuesConflictScenarioEdit, #ValuesConflictDecisionEdit {
+            min-height: 20px;
+        }
+
+        #ValuesCustomEdit:focus, #ValuesEvidenceCombo:focus, #ValuesEvidenceEdit:focus,
+        #ValuesConflictFirstCombo:focus, #ValuesConflictSecondCombo:focus,
+        #ValuesConflictScenarioEdit:focus, #ValuesConflictDecisionEdit:focus,
+        #ValuesDeclarationEdit:focus {
+            background: #FFFFFF;
+            border-color: #4A7C63;
+        }
+
+        #ValuesEvidenceCombo::drop-down, #ValuesConflictFirstCombo::drop-down,
+        #ValuesConflictSecondCombo::drop-down {
+            border: none;
+            width: 24px;
+        }
+
+        #ValueEvidenceRow, #ValueConflictRow {
+            background: #F8FBF8;
+            border: 1px solid #E0EBE2;
+            border-radius: 7px;
+        }
+
+        #ValueEvidenceName, #ValueConflictTitle {
+            color: #315A42;
+            font-size: 10px;
+            font-weight: 600;
+        }
+
+        #ValueEvidenceText, #ValueConflictText {
+            color: #5A6B61;
+            font-size: 9px;
+        }
+
+        #ValuesDeclaration {
+            background: #F4F8F4;
+            border-color: #C5DCC9;
+        }
+
+        #ValuesSummary {
+            color: #405148;
+            font-size: 11px;
+        }
+
+        #HeroCard {
+            background: #FBFCFB;
+            border-color: #BCD7C1;
+        }
+
+        #ActionCard {
+            background: #FBFCFB;
         }
 
         #PageTitle, #SectionTitle, #CardTitle, #TopicTitle {
@@ -1397,18 +2219,18 @@ void PersonIntroPage::setPageStyle()
         }
 
         #SectionTitle {
-            font-size: 15px;
-            font-weight: 700;
+            font-size: 16px;
+            font-weight: 600;
         }
 
         #CardTitle, #TopicTitle {
-            font-size: 13px;
-            font-weight: 700;
+            font-size: 15px;
+            font-weight: 600;
         }
 
         #BodyText {
-            color: #52645A;
-            font-size: 11px;
+            color: #46564D;
+            font-size: 13px;
         }
 
         #MoodButton {
@@ -1417,7 +2239,7 @@ void PersonIntroPage::setPageStyle()
             background: #FFFFFF;
             border: 1px solid #D4E3D6;
             border-radius: 8px;
-            font-size: 10px;
+            font-size: 12px;
             font-weight: 500;
         }
 
@@ -1440,7 +2262,7 @@ void PersonIntroPage::setPageStyle()
             border-radius: 8px;
             padding: 8px 10px;
             selection-background-color: #A8D5BA;
-            font-size: 11px;
+            font-size: 13px;
         }
 
         #FocusEdit, #EvidenceEdit, #ActionEdit {
@@ -1460,14 +2282,14 @@ void PersonIntroPage::setPageStyle()
         }
 
         #TopicPrompt {
-            color: #718078;
-            font-size: 10px;
+            color: #66766D;
+            font-size: 11px;
         }
 
         #CompletionValue {
             color: #2D5A3D;
-            font-size: 14px;
-            font-weight: 700;
+            font-size: 15px;
+            font-weight: 600;
         }
 
         QProgressBar {
@@ -1490,7 +2312,7 @@ void PersonIntroPage::setPageStyle()
             border-radius: 0;
             padding: 6px 2px;
             text-align: left;
-            font-size: 10px;
+            font-size: 12px;
             font-weight: 500;
         }
 
@@ -1506,13 +2328,13 @@ void PersonIntroPage::setPageStyle()
         }
 
         #EvidenceDate {
-            color: #718078;
-            font-size: 9px;
+            color: #66766D;
+            font-size: 11px;
         }
 
         #EvidenceText {
             color: #405148;
-            font-size: 10px;
+            font-size: 12px;
         }
 
         #ActionText {
@@ -1520,42 +2342,48 @@ void PersonIntroPage::setPageStyle()
             background: #EAF3EB;
             border-radius: 8px;
             padding: 10px;
-            font-size: 11px;
-            font-weight: 600;
+            font-size: 13px;
+            font-weight: 500;
         }
 
         QPushButton {
             min-height: 20px;
             padding: 7px 12px;
             border-radius: 8px;
-            font-size: 11px;
-            font-weight: 600;
+            font-size: 13px;
+            font-weight: 500;
         }
 
-        #PrimaryButton {
+        #PrimaryButton, #ValuesEvidenceButton, #ValuesDeclarationButton {
             color: #FFFFFF;
             background: #4A7C63;
             border: 1px solid #4A7C63;
         }
 
-        #PrimaryButton:hover {
+        #PrimaryButton:hover, #ValuesEvidenceButton:hover, #ValuesDeclarationButton:hover {
             background: #3A7050;
             border-color: #3A7050;
         }
 
-        #PrimaryButton:pressed {
+        #PrimaryButton:pressed, #ValuesEvidenceButton:pressed, #ValuesDeclarationButton:pressed {
             background: #2D5A3D;
         }
 
-        #SecondaryButton {
+        #SecondaryButton, #ValuesConflictButton {
             color: #315A42;
             background: #E8F5E9;
             border: 1px solid #C8E6C9;
         }
 
-        #SecondaryButton:hover {
+        #SecondaryButton:hover, #ValuesConflictButton:hover {
             background: #DDF0E0;
             border-color: #A8CFB1;
+        }
+
+        #ValuesEvidenceButton:disabled, #ValuesConflictButton:disabled {
+            color: #8A9990;
+            background: #EDF2EE;
+            border-color: #D8E1DA;
         }
 
         #TextButton {

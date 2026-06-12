@@ -10,6 +10,7 @@ class QComboBox;
 class QDateEdit;
 class QLabel;
 class QLineEdit;
+class QListWidget;
 class QPlainTextEdit;
 class QProgressBar;
 class QPushButton;
@@ -34,6 +35,7 @@ private:
     QWidget *createTabBar();
     QWidget *createOverviewPage();
     QWidget *createLifeStoryPage();
+    QWidget *createValuesPage();
     QWidget *createTopicPage(
         const QString &pageKey,
         const QString &title,
@@ -68,6 +70,15 @@ private:
     void clearStoryForm();
     void selectStoryEvent(int index);
     void rebuildStoryTimeline();
+    void toggleValue(const QString &value, bool checked);
+    void addCustomValue();
+    void rebuildValueWorkspace();
+    void refreshValueSelectionUi(bool rebuildPriority = true);
+    void persistValuePriority();
+    void moveValue(int index, int direction);
+    void saveValueEvidence();
+    void saveValueConflict();
+    void saveValueDeclaration();
     void updateCompletion();
     void updateEditorHeight(QPlainTextEdit *editor);
     void setStatus(QLabel *label, const QString &text, bool error = false);
@@ -90,6 +101,10 @@ private:
     QLineEdit *m_actionEdit = nullptr;
     QVBoxLayout *m_evidenceListLayout = nullptr;
     QVBoxLayout *m_storyTimelineLayout = nullptr;
+    QVBoxLayout *m_valueLibraryLayout = nullptr;
+    QVBoxLayout *m_valueEvidenceLayout = nullptr;
+    QVBoxLayout *m_valueConflictLayout = nullptr;
+    QListWidget *m_valuePriorityList = nullptr;
     QDateEdit *m_storyDateEdit = nullptr;
     QLineEdit *m_storyTitleEdit = nullptr;
     QComboBox *m_storyTypeCombo = nullptr;
@@ -100,6 +115,22 @@ private:
     QLabel *m_storyTurningCount = nullptr;
     QLabel *m_storyAbilityCount = nullptr;
     QPushButton *m_storyDeleteButton = nullptr;
+    QLineEdit *m_customValueEdit = nullptr;
+    QComboBox *m_valueEvidenceCombo = nullptr;
+    QLineEdit *m_valueEvidenceEdit = nullptr;
+    QComboBox *m_conflictFirstCombo = nullptr;
+    QComboBox *m_conflictSecondCombo = nullptr;
+    QLineEdit *m_conflictScenarioEdit = nullptr;
+    QLineEdit *m_conflictDecisionEdit = nullptr;
+    QPlainTextEdit *m_valueDeclarationEdit = nullptr;
+    QPushButton *m_valueEvidenceButton = nullptr;
+    QPushButton *m_valueConflictButton = nullptr;
+    QLabel *m_valueStatus = nullptr;
+    QLabel *m_valueSelectedCount = nullptr;
+    QLabel *m_valueEvidenceCount = nullptr;
+    QLabel *m_valueConflictCount = nullptr;
+    QLabel *m_valueSummary = nullptr;
+    QList<QPushButton *> m_valueButtons;
     QList<QPlainTextEdit *> m_editors;
     QList<QPushButton *> m_editButtons;
     int m_selectedStoryIndex = -1;

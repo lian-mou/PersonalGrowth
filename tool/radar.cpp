@@ -1,5 +1,6 @@
 #include "radar.h"
 
+#include <QApplication>
 #include <QLineSeries>
 #include <QPen>
 #include <QBrush>
@@ -239,7 +240,8 @@ void Radar::updateOverlayItems()
 
     m_valueBorderItem->setZValue(11);
 
-    QFont font("Microsoft YaHei", m_miniMode ? 8 : 10);
+    QFont font = QApplication::font();
+    font.setPixelSize(m_miniMode ? 10 : 13);
 
     for (int i = 0; i < n; ++i)
     {

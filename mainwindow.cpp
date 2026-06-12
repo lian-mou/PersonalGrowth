@@ -1,6 +1,7 @@
 #include "mainwindow.h"
 #include "homepage.h"
 #include "personintropage.h"
+#include "ui/metrics.h"
 
 #include <QButtonGroup>
 #include <QDate>
@@ -99,8 +100,10 @@ void MainWindow::createLeftSideBar()
     m_leftSideBar->setObjectName("LeftSideBar");
 
     auto *layout = new QVBoxLayout(m_leftSideBar);
-    layout->setContentsMargins(15, 24, 15, 18);
-    layout->setSpacing(7);
+    layout->setContentsMargins(
+        UiMetrics::SpaceMd, UiMetrics::SpaceLg,
+        UiMetrics::SpaceMd, UiMetrics::SpaceLg);
+    layout->setSpacing(UiMetrics::SpaceXs);
 
     auto *brand = new QLabel("序往");
     brand->setObjectName("BrandTitle");
@@ -109,7 +112,7 @@ void MainWindow::createLeftSideBar()
     brandTagline->setWordWrap(true);
     layout->addWidget(brand);
     layout->addWidget(brandTagline);
-    layout->addSpacing(14);
+    layout->addSpacing(UiMetrics::SpaceMd);
 
     m_menuGroup = new QButtonGroup(this);
     m_menuGroup->setExclusive(true);
@@ -143,8 +146,10 @@ void MainWindow::createLeftSideBar()
     auto *recent = new QWidget;
     recent->setObjectName("RecentPanel");
     auto *recentLayout = new QVBoxLayout(recent);
-    recentLayout->setContentsMargins(12, 12, 12, 12);
-    recentLayout->setSpacing(7);
+    recentLayout->setContentsMargins(
+        UiMetrics::SpaceSm, UiMetrics::SpaceSm,
+        UiMetrics::SpaceSm, UiMetrics::SpaceSm);
+    recentLayout->setSpacing(UiMetrics::SpaceXs);
     auto *title = new QLabel("最近记录");
     title->setObjectName("RecentTitle");
     recentLayout->addWidget(title);
@@ -170,8 +175,10 @@ void MainWindow::createTopBar()
     m_topBar->setObjectName("TopBar");
 
     auto *layout = new QHBoxLayout(m_topBar);
-    layout->setContentsMargins(22, 8, 14, 8);
-    layout->setSpacing(9);
+    layout->setContentsMargins(
+        UiMetrics::PageHorizontal, UiMetrics::SpaceXs,
+        UiMetrics::SpaceMd, UiMetrics::SpaceXs);
+    layout->setSpacing(UiMetrics::SpaceSm);
 
     m_greeting = new QLabel("早上好\n今天也从一个清晰的小行动开始");
     m_greeting->setObjectName("TopGreeting");
@@ -243,14 +250,18 @@ QWidget *MainWindow::createPlaceholderPage(const QString &title, const QString &
     auto *page = new QWidget;
     page->setObjectName("PlaceholderPage");
     auto *layout = new QVBoxLayout(page);
-    layout->setContentsMargins(44, 44, 44, 44);
+    layout->setContentsMargins(
+        UiMetrics::Space2Xl, UiMetrics::Space2Xl,
+        UiMetrics::Space2Xl, UiMetrics::Space2Xl);
 
     auto *panel = new QWidget;
     panel->setObjectName("PlaceholderPanel");
     panel->setMaximumWidth(620);
     auto *panelLayout = new QVBoxLayout(panel);
-    panelLayout->setContentsMargins(28, 26, 28, 26);
-    panelLayout->setSpacing(10);
+    panelLayout->setContentsMargins(
+        UiMetrics::SpaceXl, UiMetrics::SpaceLg,
+        UiMetrics::SpaceXl, UiMetrics::SpaceLg);
+    panelLayout->setSpacing(UiMetrics::SpaceSm);
 
     auto *titleLabel = new QLabel(title);
     titleLabel->setObjectName("PlaceholderTitle");
@@ -276,23 +287,19 @@ void MainWindow::setGlobalStyle()
             background: #F0F7F0;
         }
 
-        QLabel, QPushButton, QLineEdit {
-            font-family: "Microsoft YaHei";
-        }
-
         #LeftSideBar {
             background: #2D5A3D;
         }
 
         #BrandTitle {
             color: #FFFFFF;
-            font-size: 23px;
-            font-weight: 700;
+            font-size: 20px;
+            font-weight: 600;
         }
 
         #BrandTagline {
             color: #BFDCC8;
-            font-size: 10px;
+            font-size: 12px;
         }
 
         #MenuButton {
@@ -303,7 +310,7 @@ void MainWindow::setGlobalStyle()
             border: none;
             border-radius: 7px;
             text-align: left;
-            font-size: 12px;
+            font-size: 13px;
         }
 
         #MenuButton:hover {
@@ -314,7 +321,7 @@ void MainWindow::setGlobalStyle()
         #MenuButton:checked {
             color: #FFFFFF;
             background: #467A58;
-            font-weight: 700;
+            font-weight: 600;
         }
 
         #RecentPanel {
@@ -324,13 +331,13 @@ void MainWindow::setGlobalStyle()
 
         #RecentTitle {
             color: #D9EDDF;
-            font-size: 11px;
-            font-weight: 700;
+            font-size: 12px;
+            font-weight: 600;
         }
 
         #RecentRecord {
             color: #FFFFFF;
-            font-size: 9px;
+            font-size: 12px;
         }
 
         #TopBar {
@@ -340,8 +347,8 @@ void MainWindow::setGlobalStyle()
 
         #TopGreeting {
             color: #304C3A;
-            font-size: 11px;
-            font-weight: 600;
+            font-size: 13px;
+            font-weight: 500;
         }
 
         #SearchEdit {
@@ -350,7 +357,7 @@ void MainWindow::setGlobalStyle()
             border: 1px solid #C8E6C9;
             border-radius: 8px;
             padding: 0 11px;
-            font-size: 11px;
+            font-size: 13px;
         }
 
         #SearchEdit:focus {
@@ -394,12 +401,12 @@ void MainWindow::setGlobalStyle()
         #PlaceholderTitle {
             color: #24352B;
             font-size: 20px;
-            font-weight: 700;
+            font-weight: 600;
         }
 
         #PlaceholderDescription {
             color: #52645A;
-            font-size: 12px;
+            font-size: 13px;
         }
 
         #PlaceholderStatus {
@@ -407,7 +414,7 @@ void MainWindow::setGlobalStyle()
             background: #E8F5E9;
             border-radius: 7px;
             padding: 8px;
-            font-size: 10px;
+            font-size: 12px;
         }
     )");
 }
