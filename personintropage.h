@@ -1,140 +1,65 @@
-#ifndef PERSONINTROPAGE_H
-#define PERSONINTROPAGE_H
+#pragma once
 
-#include <QHash>
-#include <QList>
+// “个人说明书”聚合容器。
+// 本类只负责页头、页签、页面装配和跨页面完成度协调；
+// 故事、价值观、健康等业务状态分别归属独立页面类。
+
 #include <QWidget>
 
-class QButtonGroup;
-class QComboBox;
-class QDateEdit;
 class QLabel;
-class QLineEdit;
-class QListWidget;
-class QPlainTextEdit;
-class QProgressBar;
 class QPushButton;
 class QStackedWidget;
-class QVBoxLayout;
+class QButtonGroup;
+class PersonIntroAiInsightPage;
+class PersonIntroHealthPage;
+class PersonIntroOverviewPage;
+class PersonIntroStoryPage;
+class PersonIntroValuesPage;
 
-class PersonIntroPage : public QWidget
+class PersonIntroPage final : public QWidget
 {
     Q_OBJECT
 
 public:
+    /// 创建聚合页，装配四个专题页面并初始化完成度。
     explicit PersonIntroPage(QWidget *parent = nullptr);
 
 signals:
+    /// 请求外层主窗口跳转到指定一级页面。
     void pageRequested(const QString &pageName);
 
 private:
+    /// 创建滚动画布、页头、页签和子页面栈，并连接跨页信号。
     void initUi();
+    /// 应用个人说明书模块的集中 QSS 样式。
     void setPageStyle();
-
+    /// 创建显示完成度、更新时间和编辑入口的公共页头。
     QWidget *createPageHeader();
+    /// 创建与四个子页面一一对应的页签导航。
     QWidget *createTabBar();
-    QWidget *createOverviewPage();
-    QWidget *createLifeStoryPage();
-    QWidget *createValuesPage();
-    QWidget *createTopicPage(
-        const QString &pageKey,
-        const QString &title,
-        const QString &description,
-        const QList<QPair<QString, QString>> &sections);
-    QWidget *createCheckInCard();
-    QWidget *createCompletionCard();
-    QWidget *createManualCard();
-    QWidget *createEvidenceCard();
-    QWidget *createActionCard();
-    QWidget *createTopicSection(
-        const QString &storageKey,
-        const QString &title,
-        const QString &prompt,
-        const QString &defaultText);
-    QPlainTextEdit *createEditor(
-        const QString &storageKey,
-        const QString &defaultText,
-        int minHeight = 70);
-    QPushButton *createEditButton();
-
+    /// 校验索引并切换页面，同时同步页签选中状态。
     void switchTab(int index);
-    void setEditMode(bool enabled);
-    void saveProfile();
-    void saveCheckIn();
-    void saveEvidence();
-    void loadEvidence();
-    void saveAction();
-    void completeAction();
-    void saveStoryEvent();
-    void deleteStoryEvent();
-    void clearStoryForm();
-    void selectStoryEvent(int index);
-    void rebuildStoryTimeline();
-    void toggleValue(const QString &value, bool checked);
-    void addCustomValue();
-    void rebuildValueWorkspace();
-    void refreshValueSelectionUi(bool rebuildPriority = true);
-    void persistValuePriority();
-    void moveValue(int index, int direction);
-    void saveValueEvidence();
-    void saveValueConflict();
-    void saveValueDeclaration();
+    /// 汇总总览字段和三个专题达标状态，计算整体完成百分比。
     void updateCompletion();
-    void updateEditorHeight(QPlainTextEdit *editor);
-    void setStatus(QLabel *label, const QString &text, bool error = false);
+    /// 将总览页编辑状态同步到公共页头。
+    void updateProfileStatus(bool editing);
+    /// 在资料保存后更新时间、提示文案和完成度。
+    void handleProfileSaved();
 
-private:
+    // 导航控件。
     QButtonGroup *m_tabGroup = nullptr;
-    QButtonGroup *m_moodGroup = nullptr;
     QStackedWidget *m_contentStack = nullptr;
-    QProgressBar *m_completionBar = nullptr;
-    QLabel *m_completionValue = nullptr;
+
+    // 四个独立业务页面；跨页协作只使用查询接口和 Qt 信号。
+    PersonIntroOverviewPage *m_overviewPage = nullptr;
+    PersonIntroStoryPage *m_storyPage = nullptr;
+    PersonIntroValuesPage *m_valuesPage = nullptr;
+    PersonIntroHealthPage *m_healthPage = nullptr;
+    PersonIntroAiInsightPage *m_aiInsightPage = nullptr;
+
+    // 公共页头中的动态状态控件。
     QLabel *m_headerCompletion = nullptr;
     QLabel *m_headerUpdated = nullptr;
     QLabel *m_saveStatus = nullptr;
-    QLabel *m_checkInStatus = nullptr;
-    QLabel *m_evidenceStatus = nullptr;
-    QLabel *m_actionStatus = nullptr;
-    QLabel *m_actionDisplay = nullptr;
-    QLineEdit *m_focusEdit = nullptr;
-    QLineEdit *m_evidenceEdit = nullptr;
-    QLineEdit *m_actionEdit = nullptr;
-    QVBoxLayout *m_evidenceListLayout = nullptr;
-    QVBoxLayout *m_storyTimelineLayout = nullptr;
-    QVBoxLayout *m_valueLibraryLayout = nullptr;
-    QVBoxLayout *m_valueEvidenceLayout = nullptr;
-    QVBoxLayout *m_valueConflictLayout = nullptr;
-    QListWidget *m_valuePriorityList = nullptr;
-    QDateEdit *m_storyDateEdit = nullptr;
-    QLineEdit *m_storyTitleEdit = nullptr;
-    QComboBox *m_storyTypeCombo = nullptr;
-    QPlainTextEdit *m_storyDetailEdit = nullptr;
-    QPlainTextEdit *m_storyLearningEdit = nullptr;
-    QLabel *m_storyStatus = nullptr;
-    QLabel *m_storyCount = nullptr;
-    QLabel *m_storyTurningCount = nullptr;
-    QLabel *m_storyAbilityCount = nullptr;
-    QPushButton *m_storyDeleteButton = nullptr;
-    QLineEdit *m_customValueEdit = nullptr;
-    QComboBox *m_valueEvidenceCombo = nullptr;
-    QLineEdit *m_valueEvidenceEdit = nullptr;
-    QComboBox *m_conflictFirstCombo = nullptr;
-    QComboBox *m_conflictSecondCombo = nullptr;
-    QLineEdit *m_conflictScenarioEdit = nullptr;
-    QLineEdit *m_conflictDecisionEdit = nullptr;
-    QPlainTextEdit *m_valueDeclarationEdit = nullptr;
-    QPushButton *m_valueEvidenceButton = nullptr;
-    QPushButton *m_valueConflictButton = nullptr;
-    QLabel *m_valueStatus = nullptr;
-    QLabel *m_valueSelectedCount = nullptr;
-    QLabel *m_valueEvidenceCount = nullptr;
-    QLabel *m_valueConflictCount = nullptr;
-    QLabel *m_valueSummary = nullptr;
-    QList<QPushButton *> m_valueButtons;
-    QList<QPlainTextEdit *> m_editors;
-    QList<QPushButton *> m_editButtons;
-    int m_selectedStoryIndex = -1;
-    bool m_editMode = false;
+    QPushButton *m_headerEditButton = nullptr;
 };
-
-#endif // PERSONINTROPAGE_H

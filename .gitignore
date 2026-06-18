@@ -4,6 +4,8 @@ build/
 *.pro.user
 *.pro.user.*
 *.qmake.stash
+.qtcreator/
+.codex-tools/
 
 # CMake 生成的文件
 CMakeFiles/
